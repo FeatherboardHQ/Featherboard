@@ -1,3 +1,7 @@
-<p>Payment failed for your <strong>Featherboard subscription</strong>:</p>
-<blockquote>We weren't able to process your latest payment. Please update your payment method to keep your subscription active.</blockquote>
-<p><a href="{{ payment_url }}">Pay now</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Action needed</p>
+<h1>Payment could not be processed.</h1>
+<p>We weren't able to process your latest payment for your <strong>Featherboard subscription</strong>. Update your payment method to keep your subscription active.</p>
+<a class="button" href="{{ payment_url }}">Update payment ↗</a>
+{% endblock %}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <title>Featherboard</title>
+    <style>
+        body { margin: 0; padding: 0; background: #f4f4f8; color: #17182d; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+        table { border-collapse: collapse; }
+        .page { width: 100%; background: #f4f4f8; }
+        .shell { width: 100%; max-width: 600px; }
+        .header { padding: 32px 36px 24px; }
+        .brand { color: #17182d; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
+        .mark { display: inline-block; width: 24px; height: 24px; margin-right: 8px; border-radius: 8px; background: #51459e; color: #ffffff; font-size: 15px; line-height: 24px; text-align: center; vertical-align: -5px; }
+        .card { background: #ffffff; border: 1px solid #e4e4eb; border-radius: 18px; }
+        .content { padding: 40px 36px 36px; }
+        .eyebrow { margin: 0 0 12px; color: #51459e; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+        h1 { margin: 0 0 18px; color: #17182d; font-size: 28px; line-height: 1.15; letter-spacing: -0.035em; }
+        p { margin: 0 0 18px; color: #626475; font-size: 16px; line-height: 1.6; }
+        strong { color: #17182d; }
+        .quote { margin: 24px 0; padding: 18px 20px; border-left: 3px solid #51459e; background: #f7f6fc; color: #3f4051; font-size: 16px; line-height: 1.6; }
+        .code { margin: 24px 0; padding: 20px; border-radius: 12px; background: #17182d; color: #ffffff; font-size: 26px; font-weight: 700; letter-spacing: 0.18em; text-align: center; }
+        .button { display: inline-block; margin-top: 6px; padding: 13px 18px; border-radius: 10px; background: #51459e; color: #ffffff !important; font-size: 14px; font-weight: 700; text-decoration: none; }
+        .footer { padding: 22px 36px 34px; }
+        .footer p { margin: 0; color: #9697a5; font-size: 12px; line-height: 1.5; }
+        @media only screen and (max-width: 620px) {
+            .header, .content, .footer { padding-left: 22px !important; padding-right: 22px !important; }
+            .content { padding-top: 30px !important; }
+            h1 { font-size: 25px !important; }
+        }
+    </style>
+</head>
+<body>
+<table class="page" role="presentation" width="100%">
+    <tr>
+        <td align="center">
+            <table class="shell" role="presentation" width="100%">
+                <tr>
+                    <td class="header">
+                        <a class="brand" href="https://featherboard.net"><span class="mark">F</span>Featherboard</a>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="card">
+                        <table role="presentation" width="100%">
+                            <tr>
+                                <td class="content">
+                                    {% block content %}{% endblock %}
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="footer">
+                        <p>Featherboard · A clearer feedback loop for product teams.</p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

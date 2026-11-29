@@ -1,3 +1,8 @@
-<p>New changelog published: <strong>{{ changelog_title }}</strong></p>
-<blockquote>{{ changelog_body }}</blockquote>
-<p><a href="{{ changelog_url }}">View changelog</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Product update</p>
+<h1>New changelog published</h1>
+<p><strong>{{ changelog_title }}</strong></p>
+<div class="quote">{{ changelog_body }}</div>
+<a class="button" href="{{ changelog_url }}">View changelog ↗</a>
+{% endblock %}

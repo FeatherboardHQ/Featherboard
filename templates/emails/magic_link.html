@@ -1,3 +1,9 @@
-<p>Your confirmation code for <strong>{{ email }}</strong> is:</p>
-<blockquote>{{ token }}</blockquote>
-<p><a href="{{ link }}">Confirm</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Sign in securely</p>
+<h1>Your confirmation code</h1>
+<p>Use this code to continue signing in to Featherboard as <strong>{{ email }}</strong>.</p>
+<div class="code">{{ token }}</div>
+<p>This code expires in five minutes and can only be used once.</p>
+<a class="button" href="{{ link }}">Confirm sign-in ↗</a>
+{% endblock %}
