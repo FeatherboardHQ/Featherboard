@@ -5,16 +5,16 @@ use featherboard::server::build_app;
 use lettre::Message;
 use std::sync::Arc;
 
-const EMAIL_FILE: &str = "/private/tmp/featherboard-e2e-email.eml";
-const DATABASE_FILE: &str = "/private/tmp/featherboard-e2e.db";
-
 #[tokio::main]
 async fn main() {
-    let email_file = std::env::var("E2E_EMAIL_FILE").unwrap_or_else(|_| EMAIL_FILE.to_string());
+    let default_email_file = std::env::temp_dir().join("featherboard-e2e-email.eml");
+    let email_file = std::env::var("E2E_EMAIL_FILE")
+        .unwrap_or_else(|_| default_email_file.to_string_lossy().into_owned());
     let _ = std::fs::remove_file(&email_file);
 
-    let database_file =
-        std::env::var("E2E_DATABASE_FILE").unwrap_or_else(|_| DATABASE_FILE.to_string());
+    let default_database_file = std::env::temp_dir().join("featherboard-e2e.db");
+    let database_file = std::env::var("E2E_DATABASE_FILE")
+        .unwrap_or_else(|_| default_database_file.to_string_lossy().into_owned());
     let port = std::env::var("E2E_PORT")
         .ok()
         .and_then(|value| value.parse().ok())

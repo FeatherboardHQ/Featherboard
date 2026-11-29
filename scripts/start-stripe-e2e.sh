@@ -3,8 +3,9 @@
 set -Eeuo pipefail
 
 port="${STRIPE_E2E_PORT:-3103}"
-database_file="${STRIPE_E2E_DATABASE_FILE:-/private/tmp/featherboard-stripe-e2e.db}"
-listen_log="$(mktemp /private/tmp/featherboard-stripe-listen.XXXXXX)"
+temp_dir="${TMPDIR:-/tmp}"
+database_file="${STRIPE_E2E_DATABASE_FILE:-${temp_dir}/featherboard-stripe-e2e.db}"
+listen_log="$(mktemp "${temp_dir}/featherboard-stripe-listen.XXXXXX")"
 app_pid=""
 stripe_pid=""
 

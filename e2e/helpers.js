@@ -1,6 +1,8 @@
 const fs = require('fs');
+const os = require('node:os');
+const path = require('node:path');
 
-const EMAIL_FILE = '/private/tmp/featherboard-e2e-email.eml';
+const EMAIL_FILE = path.join(os.tmpdir(), 'featherboard-e2e-email.eml');
 
 async function createIdea(page, { orgSlug, title, description }) {
   await page.goto(`/${orgSlug}/ideas/new`);
