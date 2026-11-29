@@ -1,7 +1,9 @@
 const fs = require('fs');
+const os = require('node:os');
+const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const EMAIL_FILE = '/private/tmp/featherboard-e2e-email.eml';
+const EMAIL_FILE = path.join(os.tmpdir(), 'featherboard-e2e-email.eml');
 
 test('non-admin users can view ideas but not administer the site', async ({
   page,

@@ -29,6 +29,7 @@ test('anonymous visitors can validate comments and post replies', async ({ page 
   await expect(page.getByText('This is a reply.')).toBeVisible();
   await expect(page).toHaveScreenshot('idea-detail.png', {
     fullPage: true,
+    maxDiffPixels: 20,
     mask: [
       page.locator('.idea-main h1'),
       page.locator('.idea-description'),

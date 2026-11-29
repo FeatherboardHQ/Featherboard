@@ -1,7 +1,9 @@
 const fs = require('fs');
+const os = require('node:os');
+const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const EMAIL_FILE = '/private/tmp/featherboard-e2e-email.eml';
+const EMAIL_FILE = path.join(os.tmpdir(), 'featherboard-e2e-email.eml');
 const AUTH_FILE = 'playwright/.auth/admin.json';
 
 test('create organization and save admin session', async ({ page }) => {
