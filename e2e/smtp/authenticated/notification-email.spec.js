@@ -121,7 +121,7 @@ test('members receive status and shipped changelog notifications', async ({
     await waitForEmail(expect, changelogUrl);
 
     email = readEmail();
-    expect(email).toContain('New changelog published:');
+    expect(email).toContain('New changelog published');
     expect(email).toContain(changelogTitle);
 
     await page.goto(`/acme-e2e/ideas/${ideaId}`);
@@ -131,7 +131,7 @@ test('members receive status and shipped changelog notifications', async ({
     await waitForEmail(expect, changelogUrl);
 
     email = readEmail();
-    expect(email).toContain('Your feedback is now shipped:');
+    expect(email).toContain('Your feedback made it into the product.');
     expect(email).toContain(changelogTitle);
   } finally {
     await memberContext.close();
