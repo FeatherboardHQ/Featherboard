@@ -1,3 +1,7 @@
-<p>Payment received for your <strong>Featherboard subscription</strong>.</p>
-<p>Thanks for your continued subscription!</p>
-<p><a href="{{ subscription_url }}">View subscription</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Payment received</p>
+<h1>Thanks for subscribing.</h1>
+<p>Payment received for your <strong>Featherboard subscription</strong>. Thanks for your continued support.</p>
+<a class="button" href="{{ subscription_url }}">View subscription ↗</a>
+{% endblock %}

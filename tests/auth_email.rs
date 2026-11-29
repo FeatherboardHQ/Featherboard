@@ -7,7 +7,7 @@ use tower::ServiceExt;
 use tower_sessions_sqlx_store::SqliteStore;
 use uuid::Uuid;
 
-use crate::common::test_db;
+use crate::common::{test_db, test_environment};
 use tower_sessions::SessionManagerLayer;
 
 #[tokio::test]
@@ -29,7 +29,7 @@ async fn email_accounts_are_org_scoped() {
         db.clone(),
         SessionManagerLayer::new(store).with_secure(false),
         None,
-        featherboard::environment::Environment::load().expect("test environment should be valid"),
+        test_environment(),
         GithubClientImpl::arc(),
     );
 
@@ -61,7 +61,7 @@ async fn email_account_is_reused_within_one_org() {
         db.clone(),
         SessionManagerLayer::new(store).with_secure(false),
         None,
-        featherboard::environment::Environment::load().expect("test environment should be valid"),
+        test_environment(),
         GithubClientImpl::arc(),
     );
 
@@ -91,7 +91,7 @@ async fn email_login_normalizes_email_identity() {
         db.clone(),
         SessionManagerLayer::new(store).with_secure(false),
         None,
-        featherboard::environment::Environment::load().expect("test environment should be valid"),
+        test_environment(),
         GithubClientImpl::arc(),
     );
 
@@ -148,7 +148,7 @@ async fn reject_expired_magic_link() {
         db.clone(),
         SessionManagerLayer::new(store).with_secure(false),
         None,
-        featherboard::environment::Environment::load().expect("test environment should be valid"),
+        test_environment(),
         GithubClientImpl::arc(),
     );
 
@@ -191,7 +191,7 @@ async fn reject_reused_magic_link() {
         db.clone(),
         SessionManagerLayer::new(store).with_secure(false),
         None,
-        featherboard::environment::Environment::load().expect("test environment should be valid"),
+        test_environment(),
         GithubClientImpl::arc(),
     );
 
@@ -231,4 +231,57 @@ async fn reject_reused_magic_link() {
 
     assert_eq!(users.len(), 1);
     assert_eq!(users[0].0, 1);
+}
+
+#[tokio::test]
+async fn email_code_can_be_pasted_to_confirm_login() {
+    let db = test_db().await;
+    let store = SqliteStore::new(db.clone());
+    store.migrate().await.unwrap();
+
+    let app = app_router(
+        db.clone(),
+        SessionManagerLayer::new(store).with_secure(false),
+        None,
+        test_environment(),
+        GithubClientImpl::arc(),
+    );
+
+    let token = Uuid::new_v4().to_string();
+    let token_hash = hex::encode(Sha256::digest(token.as_bytes()));
+
+    sqlx::query("INSERT INTO magic_links (org_id, email, token_hash) VALUES (?, ?, ?)")
+        .bind(1)
+        .bind("email@example.com")
+        .bind(token_hash)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let request = axum::http::Request::builder()
+        .uri("/default/login/check-email")
+        .method("POST")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from(format!("token={token}")))
+        .unwrap();
+
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::SEE_OTHER);
+
+    let user_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM users WHERE org_id = 1 AND email = 'email@example.com'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(user_count, 1);
+
+    let request = axum::http::Request::builder()
+        .uri("/default/login/check-email")
+        .method("POST")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from(format!("token={token}")))
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
 }

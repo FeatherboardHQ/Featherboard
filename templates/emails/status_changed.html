@@ -1,2 +1,7 @@
-<p>The status of <strong>{{ idea_title }}</strong> changed to <strong>{{ new_status }}</strong>.</p>
-<p><a href="{{ idea_url }}">View idea</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Idea update</p>
+<h1>{{ idea_title }}</h1>
+<p>The status changed to <strong>{{ new_status }}</strong>.</p>
+<a class="button" href="{{ idea_url }}">View idea ↗</a>
+{% endblock %}

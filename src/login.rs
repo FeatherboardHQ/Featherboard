@@ -21,6 +21,7 @@ pub fn login_router() -> Router<AppState> {
         .route("/login", get(login_form))
         .route("/login", post(login_form_submit))
         .route("/login/check-email", get(check_email_form))
+        .route("/login/check-email", post(confirm_magic_code))
         .route("/login/check-email/{token}", get(confirm_magic_link))
         .route("/logout", get(logout))
 }
@@ -112,8 +113,18 @@ async fn login_form_submit(
         .execute(&state.db)
         .await?;
 
-    let link = current_org.path(&format!("/login/check-email/{}", &token));
-    EmailNotifier::new(&state.db, &current_org, &email_client)
+    let public_url = state
+        .environment
+        .public_url
+        .as_deref()
+        .ok_or_else(|| anyhow::anyhow!("PUBLIC_URL is required for email links"))?;
+
+    let link = format!(
+        "{public_url}{}",
+        current_org.path(&format!("/login/check-email/{token}"))
+    );
+
+    EmailNotifier::new(&state.db, &current_org, email_client.as_ref())
         .magic_link(MagicLinkEmail { email, token, link })
         .await?;
 
@@ -133,6 +144,11 @@ pub struct CheckEmailTemplate {
 }
 
 #[derive(Deserialize)]
+struct MagicCodeForm {
+    token: String,
+}
+
+#[derive(Deserialize)]
 struct TokenParam {
     token: String,
 }
@@ -149,7 +165,26 @@ async fn confirm_magic_link(
     current_org: CurrentOrg,
     Path(token_param): Path<TokenParam>,
 ) -> Result<Response, AppError> {
-    let hash = hex::encode(Sha256::digest(token_param.token.as_bytes()));
+    confirm_magic_token(state, session, current_org, token_param.token).await
+}
+
+async fn confirm_magic_code(
+    State(state): State<AppState>,
+    session: Session,
+    current_org: CurrentOrg,
+    Form(form): Form<MagicCodeForm>,
+) -> Result<Response, AppError> {
+    confirm_magic_token(state, session, current_org, form.token).await
+}
+
+async fn confirm_magic_token(
+    state: AppState,
+    session: Session,
+    current_org: CurrentOrg,
+    token: String,
+) -> Result<Response, AppError> {
+    let token = token.trim();
+    let hash = hex::encode(Sha256::digest(token.as_bytes()));
 
     let sql = r#"
         DELETE FROM magic_links

@@ -5,8 +5,16 @@
 {% block content %}
 <h1>Sign in</h1>
 
-<div class="login-buttons">
-    Check your email
-</div>
+<section class="login-content" aria-labelledby="check-email-title">
+    <p class="login-intro" id="check-email-title">We sent a confirmation code to your email. Paste it below, or use the confirmation link in the message.</p>
+
+    <form class="email-login-form" method="post" action="/{{ layout.org_slug }}/login/check-email">
+        <label for="token">Confirmation code</label>
+        <input id="token" name="token" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="36" placeholder="Paste your code" required>
+        <button type="submit">Confirm code</button>
+    </form>
+
+    <p class="login-note">The code expires after five minutes and can only be used once.</p>
+</section>
 
 {% endblock %}

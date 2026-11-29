@@ -1,3 +1,8 @@
-<p>New comment on <strong>{{ idea_title }}</strong> from {{ author_name }}:</p>
-<blockquote>{{ comment_body }}</blockquote>
-<p><a href="{{ idea_url }}">View idea</a></p>
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">New comment</p>
+<h1>{{ idea_title }}</h1>
+<p><strong>{{ author_name }}</strong> left a comment:</p>
+<div class="quote">{{ comment_body }}</div>
+<a class="button" href="{{ idea_url }}">View idea ↗</a>
+{% endblock %}

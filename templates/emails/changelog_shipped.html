@@ -1,3 +1,8 @@
+{% extends "emails/base.html" %}
+{% block content %}
+<p class="eyebrow">Shipped</p>
+<h1>Your feedback made it into the product.</h1>
 <p>Good news! Feedback you submitted or voted for has been shipped.</p>
-<p>Read the update: <strong>{{ changelog_title }}</strong></p>
-<p><a href="{{ changelog_url }}">View changelog</a></p>
+<p><strong>{{ changelog_title }}</strong></p>
+<a class="button" href="{{ changelog_url }}">Read the update ↗</a>
+{% endblock %}

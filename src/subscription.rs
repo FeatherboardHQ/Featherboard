@@ -1,8 +1,10 @@
 use crate::AppState;
 use crate::admin::is_admin;
+use crate::billing::BillingStatus;
 use crate::error::AppError;
 use crate::models::SubscriptionStatus;
 use crate::org::CurrentOrg;
+use crate::plan::Plan;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
@@ -232,28 +234,56 @@ impl Subscription {
     }
 }
 
-pub enum SubscriptionView {
-    Active(Subscription),
-    CanSubscribe(String), // idempotency_key
-    NotConfigured,
+pub struct BillingView {
+    pub plan: Plan,
+    pub status: BillingStatus,
+    pub subscription: Option<Subscription>,
+    pub idempotency_key: Option<String>,
+    pub can_upgrade: bool,
 }
 
-pub async fn get_subscription_view(
+pub async fn get_billing_view(
     db: &SqlitePool,
     org_id: i64,
     stripe_configured: bool,
-) -> Result<SubscriptionView, AppError> {
+) -> Result<BillingView, AppError> {
     let subscription = get_valid_subscription(db, org_id).await?;
     let has_config = stripe_configured;
 
     if has_config && let Some(subscription) = subscription {
-        Ok(SubscriptionView::Active(subscription))
+        let status = SubscriptionStatus::parse(&subscription.status)
+            .ok_or_else(|| anyhow::anyhow!("unknown subscription status"))?;
+        let status = BillingStatus::from_subscription_status(&status);
+        let plan = status.plan();
+        let (subscription, idempotency_key, can_upgrade) = if plan == Plan::Free {
+            (None, Some(find_idempotency_key(db, org_id).await?), true)
+        } else {
+            (Some(subscription), None, false)
+        };
+
+        Ok(BillingView {
+            plan,
+            status,
+            subscription,
+            idempotency_key,
+            can_upgrade,
+        })
     } else if has_config {
-        Ok(SubscriptionView::CanSubscribe(
-            find_idempotency_key(db, org_id).await?,
-        ))
+        Ok(BillingView {
+            plan: Plan::Free,
+            status: BillingStatus::Free,
+            subscription: None,
+            idempotency_key: Some(find_idempotency_key(db, org_id).await?),
+            can_upgrade: true,
+        })
     } else {
-        Ok(SubscriptionView::NotConfigured)
+        Ok(BillingView {
+            plan: Plan::Free,
+            status: BillingStatus::NotConfigured,
+            subscription: None,
+            idempotency_key: None,
+            can_upgrade: false,
+        })
     }
 }
 
@@ -306,7 +336,9 @@ async fn get_valid_subscription(
     };
     if !matches!(
         status,
-        SubscriptionStatus::Canceled | SubscriptionStatus::IncompleteExpired
+        SubscriptionStatus::Canceled
+            | SubscriptionStatus::IncompleteExpired
+            | SubscriptionStatus::Incomplete
     ) {
         Ok(Some(subscription))
     } else {
