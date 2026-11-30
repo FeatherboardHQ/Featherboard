@@ -24,3 +24,19 @@ SMTP is enabled only when all four `SMTP_*` variables are present. If they are n
 Stripe billing is enabled only when all three `STRIPE_*` variables are present. If they are not configured, billing remains unavailable.
 
 Note: GitHub OAuth login is **not** configured via environment variables — each organization registers its own GitHub OAuth app, with the client ID/secret stored per-organization in the database rather than as a global env var.
+
+## Testing and CI
+
+Run the local verification commands with:
+
+```bash
+cargo fmt --all -- --check
+cargo test
+npm run test:e2e
+```
+
+Pull requests run the Rust checks and full non-Stripe Playwright suite on Ubuntu. Pushes to `master` also build the release binary and verify the Docker image.
+
+Visual regression baselines are platform-specific. If a screenshot test is added or intentionally changed, use **Actions → Regenerate Linux screenshots** to generate Ubuntu baselines. Download the `linux-visual-snapshots` artifact, copy the relevant `*-linux.png` files into `e2e/`, review them, and commit them with the test change.
+
+Versioned releases are published by GitHub Actions. The first public release will use the `v0.1.0` tag, publish `rafman/featherboard` for `linux/amd64` and `linux/arm64`, and create a GitHub Release with the Linux binary and checksum.
