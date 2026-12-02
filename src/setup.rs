@@ -37,7 +37,13 @@ pub struct SetupTemplate {
     slug_error: Option<String>,
 }
 
-pub async fn setup_page() -> Result<HtmlTemplate<SetupTemplate>, AppError> {
+pub async fn setup_page(State(state): State<AppState>) -> Result<Response, AppError> {
+    let has_admin = has_admin(&state.db).await?;
+
+    if !state.environment.allow_org_creation && has_admin {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
     Ok(HtmlTemplate(SetupTemplate {
         name: "".to_string(),
         name_error: None,
@@ -45,7 +51,19 @@ pub async fn setup_page() -> Result<HtmlTemplate<SetupTemplate>, AppError> {
         slug: "".to_string(),
         slug_error: None,
         // slug_error: Some("Use 3–63 lowercase letters or numbers, separated by single hyphens.".to_string()),
-    }))
+    })
+    .into_response())
+}
+
+async fn has_admin<'e, E>(executor: E) -> Result<bool, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE is_admin = 1)")
+            .fetch_one(executor)
+            .await?,
+    )
 }
 
 #[derive(Deserialize)]
@@ -55,9 +73,16 @@ pub struct CreateOrgForm {
 }
 
 pub async fn create_org(
+    State(state): State<AppState>,
     session: Session,
     Form(form): Form<CreateOrgForm>,
 ) -> Result<Response, AppError> {
+    let has_admin = has_admin(&state.db).await?;
+
+    if !state.environment.allow_org_creation && has_admin {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
     let name = form.name.trim().to_string();
     let slug = form.slug.trim().to_string();
 
@@ -118,7 +143,16 @@ pub struct CreateAdminForm {
     email: String,
 }
 
-pub async fn setup_admin_page(session: Session) -> Result<Response, AppError> {
+pub async fn setup_admin_page(
+    State(state): State<AppState>,
+    session: Session,
+) -> Result<Response, AppError> {
+    let has_admin = has_admin(&state.db).await?;
+
+    if !state.environment.allow_org_creation && has_admin {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
     let Some(name) = session.get::<String>("setup_org_name").await? else {
         return Ok(Redirect::to("/setup").into_response());
     };
@@ -144,6 +178,11 @@ pub async fn submit_admin_page(
     session: Session,
     Form(form): Form<CreateAdminForm>,
 ) -> Result<Response, AppError> {
+    let has_admin = has_admin(&state.db).await?;
+    if !state.environment.allow_org_creation && has_admin {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
     let Some(name) = session.get::<String>("setup_org_name").await? else {
         return Ok(Redirect::to("/setup").into_response());
     };
@@ -244,6 +283,11 @@ pub async fn submit_admin_magic_link(
     session: Session,
     Path(token_param): Path<TokenParam>,
 ) -> Result<Response, AppError> {
+    let setup_has_admin = has_admin(&state.db).await?;
+    if !state.environment.allow_org_creation && setup_has_admin {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
     let hash = hex::encode(Sha256::digest(token_param.token.as_bytes()));
 
     let mut tx = state.db.begin().await?;
@@ -263,11 +307,21 @@ pub async fn submit_admin_magic_link(
         return Ok(Redirect::to("/").into_response());
     };
 
-    let sql = r#"
-        INSERT INTO organizations (name, slug)
-        VALUES (?, ?)
-        RETURNING id
-    "#;
+    let has_admin = has_admin(&mut *tx).await?;
+    let sql: &str = if has_admin {
+        r#"
+            INSERT INTO organizations (name, slug)
+            VALUES (?, ?)
+            RETURNING id
+        "#
+    } else {
+        r#"
+            UPDATE organizations
+            SET name = ?, slug = ?
+            WHERE slug = 'default'
+            RETURNING id
+        "#
+    };
 
     let org_id: i64 = sqlx::query_scalar(sql)
         .bind(&result.0)

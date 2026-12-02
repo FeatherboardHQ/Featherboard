@@ -50,6 +50,7 @@ async fn replayed_subscription_created_event_does_not_duplicate_or_error() {
             price_id: "price_dummy".to_string(),
             webhook_secret: secret.to_string(),
         }),
+        allow_org_creation: false,
     };
     let app = app_router(
         db.clone(),

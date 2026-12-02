@@ -13,6 +13,7 @@ pub async fn test_db() -> Pool<Sqlite> {
         .run(&db)
         .await
         .expect("failed to run migrations");
+
     db
 }
 #[allow(dead_code)]
@@ -23,6 +24,7 @@ pub fn test_environment() -> Environment {
         public_url: None,
         smtp: None,
         stripe: None,
+        allow_org_creation: false,
     }
 }
 #[allow(dead_code)]
