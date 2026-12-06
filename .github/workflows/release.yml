@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  IMAGE_NAME: rafman/featherboard
+  IMAGE_NAME: featherboard/featherboard
 
 jobs:
   verify:

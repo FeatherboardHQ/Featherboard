@@ -2,6 +2,8 @@
 
 A self-hosted feedback board: submit ideas, vote, discuss, and track them on a public roadmap and changelog.
 
+Read the [Featherboard documentation](https://docs.featherboard.net/) for installation, configuration, and operations guides.
+
 ## Configuration
 
 Featherboard is configured via environment variables.
@@ -42,4 +44,4 @@ Pull requests run the Rust checks and full non-Stripe Playwright suite on Ubuntu
 
 Visual regression baselines are platform-specific. If a screenshot test is added or intentionally changed, use **Actions → Regenerate Linux screenshots** to generate Ubuntu baselines. Download the `linux-visual-snapshots` artifact, copy the relevant `*-linux.png` files into `e2e/`, review them, and commit them with the test change.
 
-Versioned releases are published by GitHub Actions. The first public release will use the `v0.1.0` tag, publish `rafman/featherboard` for `linux/amd64` and `linux/arm64`, and create a GitHub Release with the Linux binary and checksum.
+Versioned releases are published by GitHub Actions. Releases publish `featherboard/featherboard` for `linux/amd64` and `linux/arm64`, and create a GitHub Release with the Linux binary and checksum.
