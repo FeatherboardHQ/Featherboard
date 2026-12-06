@@ -84,7 +84,9 @@ pub fn app_router(
     let app = Router::new().route("/", get(root_redirect));
 
     #[cfg(feature = "e2e")]
-    let app = app.route("/e2e/billing/{slug}/{status}", post(e2e_set_billing_status));
+    let app = app
+        .route("/e2e/billing/{slug}/{status}", post(e2e_set_billing_status))
+        .route("/e2e/organizations/{slug}/id", get(e2e_get_org_id));
 
     let app = app
         .nest("/{slug}", org_router())
@@ -109,6 +111,22 @@ pub fn app_router(
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         );
     app
+}
+
+#[cfg(feature = "e2e")]
+async fn e2e_get_org_id(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, error::AppError> {
+    let org_id: Option<i64> = sqlx::query_scalar("SELECT id FROM organizations WHERE slug = ?")
+        .bind(slug)
+        .fetch_optional(&state.db)
+        .await?;
+
+    match org_id {
+        Some(org_id) => Ok((StatusCode::OK, org_id.to_string()).into_response()),
+        None => Ok(StatusCode::NOT_FOUND.into_response()),
+    }
 }
 
 #[cfg(feature = "e2e")]

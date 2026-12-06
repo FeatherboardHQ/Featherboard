@@ -29,6 +29,11 @@ test('successful Stripe subscription activates the organization through webhooks
     .locator('input[name="idempotency_key"]')
     .inputValue();
 
+  const organizationResponse = await request.get('/e2e/organizations/stripe-e2e/id');
+  expect(organizationResponse.ok()).toBeTruthy();
+  const organizationId = (await organizationResponse.text()).trim();
+  expect(organizationId).toMatch(/^\d+$/);
+
   const paymentMethod = await stripePost(request, secretKey, 'payment_methods', {
     type: 'card',
     'card[token]': 'tok_visa',
@@ -52,8 +57,7 @@ test('successful Stripe subscription activates the organization through webhooks
     'items[0][price]': priceId,
     'items[0][quantity]': '1',
     payment_behavior: 'error_if_incomplete',
-    // e2e-server creates the default organization before this test organization.
-    'metadata[featherboard_org_id]': '2',
+    'metadata[featherboard_org_id]': organizationId,
     'metadata[idempotency_key]': idempotencyKey,
   });
 
