@@ -1,7 +1,7 @@
+# Full deployment and configuration guide: https://docs.featherboard.net/self-hosting/docker.html
 services:
   featherboard:
-    image: docker-registry.example.com/featherboard:VERSION
-    platform: linux/amd64
+    image: featherboard/featherboard:0.1.0
     environment:
       - 'DATABASE_URL=sqlite:/data/featherboard.db?mode=rwc'
       - 'PORT=3000'
@@ -18,5 +18,5 @@ services:
     ports:
       - "3005:3000"
     volumes:
-      - /volume1/Applications/Featherboard:/data
+      - ${FEATHERBOARD_DATA_DIR:-./data}:/data
     restart: unless-stopped

@@ -58,6 +58,7 @@ async fn invoice_paid_resolves_org_and_returns_ok() {
             price_id: "price_dummy".to_string(),
             webhook_secret: secret.to_string(),
         }),
+        allow_org_creation: false,
     };
     let app = app_router(
         db,

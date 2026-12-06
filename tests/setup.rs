@@ -24,11 +24,21 @@ impl Mailer for TestMailer {
 }
 
 async fn setup_app(db: &sqlx::SqlitePool) -> axum::Router {
+    setup_app_with_org_creation(db, false).await
+}
+
+async fn setup_app_with_org_creation(
+    db: &sqlx::SqlitePool,
+    allow_org_creation: bool,
+) -> axum::Router {
+    let mut environment = test_environment();
+    environment.allow_org_creation = allow_org_creation;
+
     app_router(
         db.clone(),
         session_store(db).await,
         Some(Arc::new(TestMailer)),
-        test_environment(),
+        environment,
         GithubClientImpl::arc(),
     )
 }
@@ -128,6 +138,21 @@ async fn valid_setup_link_creates_admin_and_logs_them_in() {
             .await
             .unwrap();
     assert_eq!(pending_count, 0);
+
+    let organization_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM organizations")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(organization_count, 1);
+
+    let default_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM organizations WHERE slug = 'default'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+
+    assert_eq!(default_count, 0);
 }
 
 #[tokio::test]
@@ -184,9 +209,14 @@ async fn invalid_setup_link_does_not_create_anything() {
 #[tokio::test]
 async fn setup_confirmation_rolls_back_when_organization_creation_fails() {
     let db = test_db().await;
+
+    sqlx::query("INSERT INTO organizations (name, slug) VALUES ('Taken', 'taken')")
+        .execute(&db)
+        .await
+        .expect("failed to execute database");
+
     let token =
-        insert_pending_organization(&db, "Duplicate", "default", "duplicate@example.com", None)
-            .await;
+        insert_pending_organization(&db, "Duplicate", "taken", "duplicate@example.com", None).await;
     let app = setup_app(&db).await;
 
     let request = axum::http::Request::builder()
@@ -214,4 +244,89 @@ async fn setup_confirmation_rolls_back_when_organization_creation_fails() {
             .await
             .unwrap();
     assert_eq!(user_count, 0);
+}
+
+#[tokio::test]
+async fn setup_page_returns_not_found_when_admin_exists() {
+    let db = test_db().await;
+
+    let sql = r#"
+        INSERT INTO users (org_id, provider, provider_user_id, email, name, is_admin)
+        VALUES (1, 'email', 'test@example.com', 'test@example.com', 'Admin', 1);
+    "#;
+    sqlx::query(sql).execute(&db).await.unwrap();
+
+    let app = setup_app(&db).await;
+
+    let request = axum::http::Request::builder()
+        .uri("/setup")
+        .body(axum::body::Body::empty())
+        .unwrap();
+
+    let response = app.clone().oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
+
+    for (method, uri, body) in [
+        (axum::http::Method::POST, "/setup", "name=Acme&slug=acme"),
+        (axum::http::Method::GET, "/setup/admin", ""),
+        (
+            axum::http::Method::POST,
+            "/setup/admin",
+            "email=admin%40example.com",
+        ),
+        (axum::http::Method::GET, "/setup/confirm/token", ""),
+    ] {
+        let request = axum::http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body))
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(
+            response.status(),
+            axum::http::StatusCode::NOT_FOUND,
+            "{uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn allowing_org_creation_creates_a_second_organization() {
+    let db = test_db().await;
+
+    sqlx::query(
+        "INSERT INTO users (org_id, provider, provider_user_id, email, name, is_admin) \
+         VALUES (1, 'email', 'admin@example.com', 'admin@example.com', 'Admin', 1)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let token =
+        insert_pending_organization(&db, "Acme", "acme", "new-admin@example.com", None).await;
+    let app = setup_app_with_org_creation(&db, true).await;
+
+    let request = axum::http::Request::builder()
+        .uri(format!("/setup/confirm/{token}"))
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), axum::http::StatusCode::SEE_OTHER);
+    assert_eq!(response.headers().get("Location").unwrap(), "/acme");
+
+    let organizations: Vec<(String, String)> =
+        sqlx::query_as("SELECT name, slug FROM organizations ORDER BY id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        organizations,
+        vec![
+            ("Default".to_string(), "default".to_string()),
+            ("Acme".to_string(), "acme".to_string()),
+        ]
+    );
 }

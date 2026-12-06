@@ -7,6 +7,7 @@ pub struct Environment {
     pub public_url: Option<String>,
     pub smtp: Option<SmtpConfig>,
     pub stripe: Option<StripeConfig>,
+    pub allow_org_creation: bool,
 }
 
 impl Environment {
@@ -35,14 +36,24 @@ impl Environment {
             panic!("configuration error, you need to have public URL in order to use Stripe")
         }
 
+        let allow_org_creation: bool =
+            parse_allow_org_creation(env::var("ALLOW_ORG_CREATION").ok().as_deref());
+
         Ok(Self {
             database_url,
             port,
             public_url,
             smtp,
             stripe,
+            allow_org_creation,
         })
     }
+}
+
+fn parse_allow_org_creation(value: Option<&str>) -> bool {
+    value
+        .map(str::trim)
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
 }
 
 #[derive(Clone)]
@@ -120,4 +131,23 @@ fn required_env(name: &str) -> Result<String, ConfigError> {
     }
 
     Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_allow_org_creation;
+
+    #[test]
+    fn organization_creation_is_disabled_by_default() {
+        assert!(!parse_allow_org_creation(None));
+        assert!(!parse_allow_org_creation(Some("false")));
+        assert!(!parse_allow_org_creation(Some("anything")));
+    }
+
+    #[test]
+    fn organization_creation_accepts_true_case_insensitively() {
+        assert!(parse_allow_org_creation(Some("true")));
+        assert!(parse_allow_org_creation(Some("TRUE")));
+        assert!(parse_allow_org_creation(Some(" True ")));
+    }
 }

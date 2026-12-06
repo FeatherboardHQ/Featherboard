@@ -48,6 +48,7 @@ async fn main() {
         public_url: Some(public_url),
         smtp: None,
         stripe,
+        allow_org_creation: true,
     };
 
     let email_client: Option<Arc<dyn Mailer + Send + Sync>> =

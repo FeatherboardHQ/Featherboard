@@ -2,6 +2,8 @@
 
 A self-hosted feedback board: submit ideas, vote, discuss, and track them on a public roadmap and changelog.
 
+Read the [Featherboard documentation](https://docs.featherboard.net/) for installation, configuration, and operations guides.
+
 ## Configuration
 
 Featherboard is configured via environment variables.
@@ -15,6 +17,7 @@ Featherboard is configured via environment variables.
 | `SMTP_PORT` | Only for email notifications | — | SMTP server port. All four `SMTP_*` variables must be set to enable email notifications.                            |
 | `SMTP_USER` | Only for email notifications | — | SMTP auth username.                                                                                                |
 | `SMTP_PASSWORD` | Only for email notifications | — | SMTP auth password.                                                                                                |
+| `ALLOW_ORG_CREATION` | No | `false` | Allow the setup flow to create additional organizations after the first administrator has been created. |
 | `STRIPE_SECRET_KEY` | Only for Stripe billing | — | Stripe secret API key used to create Checkout Sessions and customer portal sessions.                              |
 | `STRIPE_PRICE_ID` | Only for Stripe billing | — | Recurring Stripe Price ID used for the hosted subscription plan.                                                  |
 | `STRIPE_WEBHOOK_SECRET` | Only for Stripe billing | — | Stripe webhook signing secret used to verify incoming events. All three Stripe variables must be set together.    |
@@ -22,6 +25,8 @@ Featherboard is configured via environment variables.
 SMTP is enabled only when all four `SMTP_*` variables are present. If they are not configured, the application starts with email features disabled.
 
 Stripe billing is enabled only when all three `STRIPE_*` variables are present. If they are not configured, billing remains unavailable.
+
+On a fresh database, the setup flow uses the seeded `default` organization for the first organization and administrator. After an administrator exists, setup is disabled by default. Set `ALLOW_ORG_CREATION=true` only when the instance should allow the setup flow to create additional organizations.
 
 Note: GitHub OAuth login is **not** configured via environment variables — each organization registers its own GitHub OAuth app, with the client ID/secret stored per-organization in the database rather than as a global env var.
 
@@ -39,4 +44,4 @@ Pull requests run the Rust checks and full non-Stripe Playwright suite on Ubuntu
 
 Visual regression baselines are platform-specific. If a screenshot test is added or intentionally changed, use **Actions → Regenerate Linux screenshots** to generate Ubuntu baselines. Download the `linux-visual-snapshots` artifact, copy the relevant `*-linux.png` files into `e2e/`, review them, and commit them with the test change.
 
-Versioned releases are published by GitHub Actions. The first public release will use the `v0.1.0` tag, publish `rafman/featherboard` for `linux/amd64` and `linux/arm64`, and create a GitHub Release with the Linux binary and checksum.
+Versioned releases are published by GitHub Actions. Releases publish `featherboard/featherboard` for `linux/amd64` and `linux/arm64`, and create a GitHub Release with the Linux binary and checksum.
