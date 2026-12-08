@@ -21,7 +21,7 @@ pub fn test_environment() -> Environment {
     Environment {
         database_url: "sqlite::memory:".to_string(),
         port: 3000,
-        public_url: None,
+        public_url: Some("http://localhost:3000".to_string()),
         smtp: None,
         stripe: None,
         allow_org_creation: false,
