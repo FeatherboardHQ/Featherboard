@@ -18,6 +18,13 @@ pub fn github_router() -> Router<AppState> {
         .route("/callback", get(auth_github_callback))
 }
 
+fn github_callback_url(public_url: Option<&str>, org_slug: &str) -> Result<String, AppError> {
+    let public_url =
+        public_url.ok_or_else(|| anyhow::anyhow!("PUBLIC_URL is required for GitHub OAuth"))?;
+
+    Ok(format!("{public_url}/{org_slug}/auth/github/callback"))
+}
+
 #[derive(Deserialize)]
 struct GithubAuthQuery {
     code: String,
@@ -88,10 +95,10 @@ async fn auth_github_callback(
         .github_client
         .access_token(&GithubAccessToken {
             code: query.code,
-            redirect_uri: format!(
-                "http://localhost:3000/{}/auth/github/callback",
-                current_org.slug
-            ),
+            redirect_uri: github_callback_url(
+                state.environment.public_url.as_deref(),
+                &current_org.slug,
+            )?,
             client_id,
             client_secret,
         })
@@ -148,7 +155,11 @@ async fn auth_github_callback(
     Ok(current_org.redirect("").into_response())
 }
 
-async fn auth_github(session: Session, current_org: CurrentOrg) -> Result<Response, AppError> {
+async fn auth_github(
+    State(state): State<AppState>,
+    session: Session,
+    current_org: CurrentOrg,
+) -> Result<Response, AppError> {
     let Some(client_id) = current_org.github_client_id else {
         return Ok((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -157,19 +168,19 @@ async fn auth_github(session: Session, current_org: CurrentOrg) -> Result<Respon
             .into_response());
     };
 
-    let state = rand::random::<u64>();
-    let state = format!("{state:x}");
-    session.insert("github_oauth_state", &state).await?;
+    let oauth_state = rand::random::<u64>();
+    let oauth_state = format!("{oauth_state:x}");
+    session.insert("github_oauth_state", &oauth_state).await?;
 
-    let uri = format!(
-        "https://github.com/login/oauth/authorize?client_id={}&redirect_uri={}&state={}&scope=read:user+user:email",
-        client_id,
-        format!(
-            "http://localhost:3000/{}/auth/github/callback",
-            current_org.slug
-        ),
-        state
-    );
+    let callback_url =
+        github_callback_url(state.environment.public_url.as_deref(), &current_org.slug)?;
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("client_id", &client_id)
+        .append_pair("redirect_uri", &callback_url)
+        .append_pair("state", &oauth_state)
+        .append_pair("scope", "read:user user:email")
+        .finish();
+    let uri = format!("https://github.com/login/oauth/authorize?{query}");
 
     Ok(Redirect::to(&uri).into_response())
 }
