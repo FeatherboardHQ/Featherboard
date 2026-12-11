@@ -20,6 +20,7 @@
 
         <section id="billing" class="settings-card">
             <h2>Subscription</h2>
+            <p class="settings-card-intro">Choose the plan that fits your organization and manage billing securely through Stripe.</p>
             {% match billing.subscription %}
             {% when Some(subscription) %}
             <p class="settings-status">{{ billing.status.message() }}</p>
@@ -52,6 +53,7 @@
 
         <section id="branding" class="settings-card">
             <h2>Branding</h2>
+            <p class="settings-card-intro">Make the feedback board feel like part of your product by adding an accent color and logo.</p>
             <form method="post" action="/{{ layout.org_slug }}/settings/site/branding">
                 <label>
                     Accent color
@@ -59,6 +61,7 @@
                 </label>
                 <label>
                     Logo URL
+                    <span class="settings-field-hint">Use a publicly accessible image URL, preferably an SVG or PNG.</span>
                     <input type="text" name="logo_url" value="{{ layout.logo_url.as_deref().unwrap_or("") }}">
                 </label>
                 <button type="submit">Save</button>
@@ -66,14 +69,44 @@
         </section>
 
         <section id="github" class="settings-card">
-            <h2>Github</h2>
+            <h2>GitHub login</h2>
+            <p class="settings-help">
+                Each organization uses its own GitHub OAuth App. Create one in
+                <a href="https://github.com/settings/developers" target="_blank" rel="noopener">GitHub Developer settings ↗</a>,
+                then paste its Client ID and Client Secret below.
+            </p>
+            <ol class="settings-help-list">
+                <li>Choose <strong>OAuth Apps</strong> and create a new application.</li>
+                <li>Use your public Featherboard URL as the homepage URL.</li>
+                <li>Copy the callback URL below into <strong>Authorization callback URL</strong>.</li>
+            </ol>
+            {% match github_callback_url %}
+            {% when Some(url) %}
+            <div class="settings-copy-field">
+                <span class="settings-field-label">Authorization callback URL</span>
+                <div class="settings-copy-row">
+                    <code id="github-callback-url">{{ url }}</code>
+                    <button type="button" class="copy-button" data-copy-target="github-callback-url">Copy</button>
+                </div>
+            </div>
+            {% when None %}
+            <p class="settings-warning">Set <code>PUBLIC_URL</code> to display the callback URL. GitHub OAuth cannot work without it.</p>
+            {% endmatch %}
+            <p class="settings-help">
+                The Client ID may be shared with the browser. Keep the Client Secret private.
+                Existing secrets stay hidden; leave the masked field unchanged to preserve it,
+                or clear it deliberately to remove the secret.
+                See the <a href="https://docs.featherboard.net/self-hosting/github-oauth.html" target="_blank" rel="noopener">GitHub OAuth setup guide ↗</a>.
+            </p>
             <form method="post" action="/{{ layout.org_slug }}/settings/site/github">
                 <label>
                     Client ID
+                    <span class="settings-field-hint">The public identifier for your GitHub OAuth App.</span>
                     <input type="text" name="github_client_id" value="{{ github.github_client_id }}">
                 </label>
                 <label>
                     Client Secret
+                    <span class="settings-field-hint">A private credential. GitHub shows it only when you generate it.</span>
                     <input type="password" name="github_client_secret" value="{{ github.github_client_secret }}">
                 </label>
                 <button type="submit">Save</button>

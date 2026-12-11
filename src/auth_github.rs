@@ -18,11 +18,17 @@ pub fn github_router() -> Router<AppState> {
         .route("/callback", get(auth_github_callback))
 }
 
-fn github_callback_url(public_url: Option<&str>, org_slug: &str) -> Result<String, AppError> {
+pub(crate) fn github_callback_url(
+    public_url: Option<&str>,
+    org_slug: &str,
+) -> Result<String, AppError> {
     let public_url =
         public_url.ok_or_else(|| anyhow::anyhow!("PUBLIC_URL is required for GitHub OAuth"))?;
 
-    Ok(format!("{public_url}/{org_slug}/auth/github/callback"))
+    Ok(format!(
+        "{}/{org_slug}/auth/github/callback",
+        public_url.trim_end_matches('/')
+    ))
 }
 
 #[derive(Deserialize)]

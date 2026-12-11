@@ -1,5 +1,6 @@
 use crate::AppState;
 use crate::admin::is_admin;
+use crate::auth_github::github_callback_url;
 use crate::error::AppError;
 use crate::org::CurrentOrg;
 use crate::subscription::{BillingView, get_billing_view};
@@ -26,6 +27,7 @@ struct SettingsTemplate {
     layout: Layout,
     billing: BillingView,
     github: GithubView,
+    github_callback_url: Option<String>,
 }
 
 async fn get_settings(
@@ -46,6 +48,11 @@ async fn get_settings(
         )
         .await?,
         github: load_github_view(&current_org),
+        github_callback_url: github_callback_url(
+            state.environment.public_url.as_deref(),
+            &current_org.slug,
+        )
+        .ok(),
     })
     .into_response())
 }

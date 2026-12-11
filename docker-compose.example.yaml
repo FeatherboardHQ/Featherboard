@@ -1,7 +1,7 @@
 # Full deployment and configuration guide: https://docs.featherboard.net/self-hosting/docker.html
 services:
   featherboard:
-    image: featherboard/featherboard:0.1.0
+    image: featherboard/featherboard:0.1.4
     environment:
       - 'DATABASE_URL=sqlite:/data/featherboard.db?mode=rwc'
       - 'PORT=3000'
