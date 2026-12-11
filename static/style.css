@@ -732,6 +732,66 @@ body:has(#github:target) .settings-nav a[href="#github"] {
     color: var(--muted);
 }
 
+.settings-help {
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.settings-help-list {
+    padding-left: 1.25rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.settings-field-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.settings-field-hint {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.settings-copy-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.settings-copy-row code {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+    padding: 0.65rem 0.75rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    font-size: 0.8rem;
+}
+
+.copy-button {
+    flex: 0 0 auto;
+    padding: 0.55rem 0.75rem;
+}
+
+.settings-warning {
+    padding: 0.75rem;
+    color: var(--text);
+    background: #fff8e1;
+    border: 1px solid #ead7a0;
+    border-radius: 0.4rem;
+    font-size: 0.9rem;
+}
+
 .settings-card {
     max-width: 42rem;
     padding: 1.25rem;
@@ -743,6 +803,13 @@ body:has(#github:target) .settings-nav a[href="#github"] {
 
 .settings-card h2 {
     margin: 0 0 1rem;
+}
+
+.settings-card-intro {
+    margin: -0.35rem 0 1.25rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
 }
 
 .settings-status {
@@ -841,6 +908,7 @@ body:has(#github:target) .settings-nav a[href="#github"] {
     display: block;
     width: 100%;
     max-width: 24rem;
+    box-sizing: border-box;
     margin-top: 0.3rem;
     padding: 0.5rem;
     border: 1px solid var(--border);
