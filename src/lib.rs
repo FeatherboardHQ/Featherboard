@@ -93,6 +93,7 @@ pub fn app_router(
         .nest("/webhooks", webhooks_router())
         .route("/static/{*path}", get(static_assets::serve))
         .route("/healthz", get(healthz))
+        .route("/version", get(version))
         .merge(if email_client.is_some() {
             Router::new().nest("/setup", setup_router())
         } else {
@@ -196,6 +197,10 @@ pub async fn root_redirect(State(state): State<AppState>) -> Result<Response, Ap
         None => Ok((StatusCode::NOT_FOUND, "organization not found").into_response()),
         Some(slug) => Ok(Redirect::to(&format!("/{}", slug)).into_response()),
     }
+}
+
+pub async fn version() -> Result<&'static str, AppError> {
+    Ok(env!("CARGO_PKG_VERSION"))
 }
 
 pub async fn healthz(State(state): State<AppState>) -> Result<&'static str, AppError> {

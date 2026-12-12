@@ -33,6 +33,32 @@ async fn healthz_returns_ok() {
 }
 
 #[tokio::test]
+async fn version_returns_package_version() {
+    let db = test_db().await;
+    let session_layer = session_store(&db).await;
+
+    let app = app_router(
+        db,
+        session_layer,
+        None,
+        test_environment(),
+        GithubClientImpl::arc(),
+    );
+
+    let request = axum::http::Request::builder()
+        .uri("/version")
+        .body(axum::body::Body::empty())
+        .unwrap();
+
+    let response = app.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&body[..], env!("CARGO_PKG_VERSION").as_bytes());
+}
+
+#[tokio::test]
 async fn fresh_database_hides_setup_without_email() {
     let db = test_db().await;
     let session_layer = session_store(&db).await;
