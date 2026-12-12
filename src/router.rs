@@ -1,11 +1,9 @@
 use crate::AppState;
-use crate::auth::auth_router;
+use crate::auth::{auth_router, login::login_router, setup::setup_router};
 use crate::changelog::changelog_router;
 use crate::error::AppError;
 use crate::ideas::{ideas_router, list_ideas, roadmap};
-use crate::login::login_router;
 use crate::settings::settings_router;
-use crate::setup::setup_router;
 use crate::static_assets;
 use crate::subscription::subscriptions_router;
 use crate::webhooks::webhooks_router;
@@ -31,7 +29,7 @@ pub fn app_router(
     session_layer: SessionManagerLayer<SqliteStore>,
     email_client: Option<Arc<dyn crate::email::Mailer + Send + Sync>>,
     environment: crate::environment::Environment,
-    github_client: Arc<dyn crate::auth_github::GithubClient + Send + Sync>,
+    github_client: Arc<dyn crate::auth::github::GithubClient + Send + Sync>,
 ) -> Router {
     let app = Router::new().route("/", get(root_redirect));
 

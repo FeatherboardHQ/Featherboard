@@ -1,6 +1,6 @@
 use crate::AppState;
+use crate::auth::login::is_logged_in;
 use crate::error::AppError;
-use crate::login::is_logged_in;
 use crate::org::CurrentOrg;
 use crate::templates::{HtmlTemplate, Layout};
 use askama::Template;

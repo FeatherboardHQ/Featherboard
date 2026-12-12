@@ -2,7 +2,7 @@ mod common;
 
 use async_trait::async_trait;
 use featherboard::app_router;
-use featherboard::auth_github::{
+use featherboard::auth::github::{
     GithubAccessToken, GithubClient, GithubEmail, GithubToken, GithubUser,
 };
 use featherboard::error::AppError;

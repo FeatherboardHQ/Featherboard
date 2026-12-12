@@ -1,4 +1,4 @@
-use crate::auth_github::GithubClient;
+use crate::auth::github::GithubClient;
 use crate::email::Mailer;
 use crate::environment::Environment;
 use sqlx::{Pool, Sqlite, SqlitePool};

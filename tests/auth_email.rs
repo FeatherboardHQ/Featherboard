@@ -1,7 +1,7 @@
 mod common;
 
 use featherboard::app_router;
-use featherboard::auth_github::GithubClientImpl;
+use featherboard::auth::github::GithubClientImpl;
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 use tower_sessions_sqlx_store::SqliteStore;

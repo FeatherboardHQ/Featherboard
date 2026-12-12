@@ -3,7 +3,7 @@ mod common;
 use crate::common::{test_db, test_environment};
 use axum::body::Body;
 use axum::http::Request;
-use featherboard::auth_github::GithubClientImpl;
+use featherboard::auth::github::GithubClientImpl;
 use featherboard::{app_router, session_store};
 use std::sync::Arc;
 use tower::ServiceExt;

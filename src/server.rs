@@ -1,4 +1,4 @@
-use crate::auth_github::GithubClientImpl;
+use crate::auth::github::GithubClientImpl;
 use crate::email::Mailer;
 use crate::environment::Environment;
 use crate::{app_router, session_store};

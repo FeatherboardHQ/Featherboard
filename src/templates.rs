@@ -1,6 +1,6 @@
 use crate::admin::is_admin;
+use crate::auth::login::is_logged_in;
 use crate::error::AppError;
-use crate::login::is_logged_in;
 use crate::org::CurrentOrg;
 use askama::Template;
 use axum::http::StatusCode;

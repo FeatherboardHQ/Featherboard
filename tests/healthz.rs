@@ -1,7 +1,7 @@
 mod common;
 
 use crate::common::{test_db, test_environment};
-use featherboard::auth_github::GithubClientImpl;
+use featherboard::auth::github::GithubClientImpl;
 use featherboard::{app_router, session_store};
 use http_body_util::BodyExt;
 use tower::ServiceExt;

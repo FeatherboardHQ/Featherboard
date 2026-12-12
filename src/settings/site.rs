@@ -1,6 +1,6 @@
 use crate::AppState;
 use crate::admin::is_admin;
-use crate::auth_github::github_callback_url;
+use crate::auth::github::github_callback_url;
 use crate::error::AppError;
 use crate::org::CurrentOrg;
 use crate::subscription::{BillingView, get_billing_view};
