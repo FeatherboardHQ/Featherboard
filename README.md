@@ -40,6 +40,18 @@ cargo test
 npm run test:e2e
 ```
 
+To measure Rust coverage locally, install the LLVM coverage runner once and run:
+
+```bash
+cargo install cargo-llvm-cov --version 0.9.4
+cargo llvm-cov --workspace --all-features --summary-only
+```
+
+The initial baseline was 56.58% line coverage and 50.81% region coverage.
+Coverage work is ongoing; the target is 100% meaningful application-code
+coverage, with browser tests continuing to cover real user journeys that line
+coverage cannot express.
+
 Pull requests run the Rust checks and full non-Stripe Playwright suite on Ubuntu. Pushes to `master` also build the release binary and verify the Docker image.
 
 Visual regression baselines are platform-specific. If a screenshot test is added or intentionally changed, use **Actions → Regenerate Linux screenshots** to generate Ubuntu baselines. Download the `linux-visual-snapshots` artifact, copy the relevant `*-linux.png` files into `e2e/`, review them, and commit them with the test change.

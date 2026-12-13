@@ -242,7 +242,7 @@ async fn check_email_form(
 
 #[cfg(test)]
 mod test {
-    use crate::login::is_valid_email;
+    use crate::auth::login::is_valid_email;
 
     #[test]
     fn validate_email_address() {

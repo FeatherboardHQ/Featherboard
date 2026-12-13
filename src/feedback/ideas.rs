@@ -1,6 +1,6 @@
+use super::admin::{self, idea_admin_router};
+use super::comments::{self, CommentWithReplies};
 use crate::AppState;
-use crate::admin::{self, idea_admin_router};
-use crate::comments::{self, CommentWithReplies};
 use crate::error::AppError;
 use crate::models::{Changelog, Idea, IdeaStatus};
 use crate::org::CurrentOrg;

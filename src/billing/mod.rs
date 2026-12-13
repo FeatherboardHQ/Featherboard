@@ -1,6 +1,12 @@
 use crate::models::SubscriptionStatus;
 use crate::plan::Plan;
 
+pub mod subscription;
+pub mod webhooks;
+
+pub use subscription::{BillingView, get_billing_view, subscriptions_router, upsert_from_stripe};
+pub use webhooks::webhooks_router;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BillingStatus {
     Free,
@@ -103,6 +109,29 @@ mod tests {
             let status = BillingStatus::from_subscription_status(&subscription_status);
             assert_eq!(status, expected_status);
             assert_eq!(status.plan(), expected_plan);
+        }
+    }
+
+    #[test]
+    fn exposes_user_facing_messages_for_billing_states() {
+        assert_eq!(
+            BillingStatus::Active.message(),
+            "Your subscription is active."
+        );
+        assert_eq!(BillingStatus::Trialing.message(), "Your trial is active.");
+        assert_eq!(
+            BillingStatus::PastDue.message(),
+            "There is a problem with your payment. Please update your billing details."
+        );
+        for status in [
+            BillingStatus::Free,
+            BillingStatus::Incomplete,
+            BillingStatus::Unpaid,
+            BillingStatus::Canceled,
+            BillingStatus::Paused,
+            BillingStatus::NotConfigured,
+        ] {
+            assert_eq!(status.message(), "Your workspace is on the Free plan.");
         }
     }
 }

@@ -1,7 +1,7 @@
 mod common;
 
 use crate::common::{test_db, test_environment};
-use featherboard::auth_github::GithubClientImpl;
+use featherboard::auth::github::GithubClientImpl;
 use featherboard::email::Mailer;
 use featherboard::error::AppError;
 use featherboard::{app_router, session_store};
@@ -41,6 +41,19 @@ async fn setup_app_with_org_creation(
         environment,
         GithubClientImpl::arc(),
     )
+}
+
+fn cookie_from_response(response: &axum::response::Response) -> String {
+    response
+        .headers()
+        .get("Set-Cookie")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string()
 }
 
 async fn insert_pending_organization(
@@ -153,6 +166,130 @@ async fn valid_setup_link_creates_admin_and_logs_them_in() {
             .unwrap();
 
     assert_eq!(default_count, 0);
+}
+
+#[tokio::test]
+async fn setup_forms_validate_and_send_admin_confirmation_email() {
+    let db = test_db().await;
+    let app = setup_app(&db).await;
+
+    let response = app
+        .clone()
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/setup")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+
+    let invalid = axum::http::Request::builder()
+        .method("POST")
+        .uri("/setup")
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from("name=A&slug=Not Valid"))
+        .unwrap();
+    let response = app.clone().oneshot(invalid).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+    let body = http_body_util::BodyExt::collect(response.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    assert!(body.contains("Use an organisation name between 2 and 80 characters."));
+    assert!(body.contains("Use 3–63 lowercase letters or numbers"));
+
+    let valid = axum::http::Request::builder()
+        .method("POST")
+        .uri("/setup")
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from("name=Acme&slug=acme"))
+        .unwrap();
+    let response = app.clone().oneshot(valid).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::SEE_OTHER);
+    assert_eq!(response.headers().get("Location").unwrap(), "/setup/admin");
+    let cookie = cookie_from_response(&response);
+
+    let response = app
+        .clone()
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/setup/admin")
+                .header("Cookie", &cookie)
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+
+    let invalid_email = axum::http::Request::builder()
+        .method("POST")
+        .uri("/setup/admin")
+        .header("Cookie", &cookie)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from("email=not-an-email"))
+        .unwrap();
+    let response = app.clone().oneshot(invalid_email).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+
+    let valid_email = axum::http::Request::builder()
+        .method("POST")
+        .uri("/setup/admin")
+        .header("Cookie", &cookie)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from("email=Admin%40Example.com"))
+        .unwrap();
+    let response = app.oneshot(valid_email).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+    let body = http_body_util::BodyExt::collect(response.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    assert!(
+        String::from_utf8(body.to_vec())
+            .unwrap()
+            .contains("please check your email")
+    );
+
+    let pending: (String, String, String) =
+        sqlx::query_as("SELECT name, slug, email FROM pending_organizations WHERE slug = 'acme'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        pending,
+        (
+            "Acme".to_string(),
+            "acme".to_string(),
+            "Admin@Example.com".to_string()
+        )
+    );
+}
+
+#[tokio::test]
+async fn setup_admin_routes_redirect_when_setup_session_is_missing() {
+    let db = test_db().await;
+    let app = setup_app(&db).await;
+
+    for request in [
+        axum::http::Request::builder()
+            .uri("/setup/admin")
+            .body(axum::body::Body::empty())
+            .unwrap(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/setup/admin")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from("email=admin%40example.com"))
+            .unwrap(),
+    ] {
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::SEE_OTHER);
+        assert_eq!(response.headers().get("Location").unwrap(), "/setup");
+    }
 }
 
 #[tokio::test]

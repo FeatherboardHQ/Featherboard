@@ -406,8 +406,10 @@ impl<'a, M: Mailer + ?Sized> EmailNotifier<'a, M> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ChangelogCreatedEmail, ChangelogShippedEmail, EmailNotifier, Mailer, NewCommentEmail,
-        NotificationKind, StatusChangedEmail, notification_recipient_emails,
+        ChangelogCreatedEmail, ChangelogShippedEmail, EmailNotifier, MagicLinkEmail, Mailer,
+        NewCommentEmail, NotificationKind, PaymentFailedEmail, PaymentSuccessEmail,
+        StatusChangedEmail, notification_recipient_emails, notify_payment_failed,
+        notify_payment_success,
     };
     use crate::error::AppError;
     use crate::org::CurrentOrg;
@@ -813,5 +815,86 @@ mod tests {
         let recipients = email_client.recipients.lock().unwrap();
         assert_eq!(recipients.len(), 1);
         assert_eq!(recipients[0], "user.one@example.com");
+    }
+
+    #[tokio::test]
+    async fn payment_and_magic_link_notifiers_send_expected_messages() {
+        let db = test_db().await;
+        sqlx::query(
+            "INSERT INTO users (id, org_id, email, is_admin) VALUES
+                (1, 1, 'admin@example.com', 1),
+                (2, 1, 'member@example.com', 0),
+                (3, 2, 'other-org@example.com', 1)",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let email_client = FakeEmailer::new();
+        notify_payment_success(
+            &db,
+            &current_org(1),
+            std::sync::Arc::new(FakeEmailer::new()),
+            PaymentSuccessEmail {
+                subscription_url: "https://example.com/settings".into(),
+            },
+        )
+        .await
+        .unwrap();
+        notify_payment_failed(
+            &db,
+            &current_org(1),
+            std::sync::Arc::new(FakeEmailer::new()),
+            PaymentFailedEmail {
+                payment_url: "https://example.com/settings".into(),
+            },
+        )
+        .await
+        .unwrap();
+
+        EmailNotifier::new(&db, &current_org(1), &email_client)
+            .magic_link(MagicLinkEmail {
+                email: "admin@example.com".into(),
+                token: "token".into(),
+                link: "https://example.com/login".into(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(email_client.recipients(), vec!["admin@example.com"]);
+    }
+
+    #[tokio::test]
+    async fn status_notifications_report_delivery_errors() {
+        let db = test_db().await;
+        sqlx::query(
+            "INSERT INTO users (id, org_id, email, is_admin) VALUES
+                (1, 1, 'creator@example.com', 0),
+                (2, 1, 'admin@example.com', 1)",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO ideas (id, org_id, user_id) VALUES (10, 1, 1)")
+            .execute(&db)
+            .await
+            .unwrap();
+
+        let email_client = FakeEmailer::fail_for("creator@example.com".into());
+        let errors = EmailNotifier::new(&db, &current_org(1), &email_client)
+            .status_changed(
+                Some(2),
+                10,
+                StatusChangedEmail {
+                    idea_title: "Test idea".into(),
+                    new_status: "Done".into(),
+                    idea_url: "/default/ideas/10".into(),
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].0, "creator@example.com");
+        assert!(email_client.recipients().is_empty());
     }
 }

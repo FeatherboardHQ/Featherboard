@@ -201,3 +201,112 @@ impl Comment {
         self.created_at.get(..10).unwrap_or(&self.created_at)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Changelog, Comment, Idea, IdeaStatus, SubscriptionStatus};
+
+    fn changelog(description: &str, created_at: &str) -> Changelog {
+        Changelog {
+            id: 42,
+            org_id: 7,
+            title: "Release".to_string(),
+            description: description.to_string(),
+            created_at: created_at.to_string(),
+        }
+    }
+
+    fn idea(status: &str, description: &str, created_at: &str) -> Idea {
+        Idea {
+            id: 42,
+            org_id: 7,
+            title: "Idea".to_string(),
+            description: description.to_string(),
+            status: status.to_string(),
+            created_at: created_at.to_string(),
+            changelog_id: None,
+        }
+    }
+
+    #[test]
+    fn changelog_helpers_handle_excerpts_identifiers_and_dates() {
+        let short = changelog("A short description", "2026-12-12T10:20:30Z");
+        assert_eq!(short.excerpt(), "A short description");
+        assert_eq!(short.identifier(), Some(42));
+        assert_eq!(short.created_date(), "2026-12-12");
+
+        let long = changelog(&format!("{}   ", "x".repeat(140)), "short");
+        assert_eq!(long.excerpt(), format!("{}…", "x".repeat(140)));
+        assert_eq!(long.created_date(), "short");
+
+        let unicode = changelog(&"é".repeat(141), "2026-12-12");
+        assert_eq!(unicode.excerpt(), format!("{}…", "é".repeat(140)));
+    }
+
+    #[test]
+    fn idea_helpers_map_known_and_unknown_statuses() {
+        let statuses = [
+            ("open", "Open", "status-open"),
+            ("planned", "Planned", "status-planned"),
+            ("in_progress", "In Progress", "status-in-progress"),
+            ("done", "Done", "status-done"),
+            ("declined", "Declined", "status-declined"),
+        ];
+
+        for (status, label, css_class) in statuses {
+            let item = idea(status, "description", "2026-12-12T10:20:30Z");
+            assert_eq!(item.status_label(), label);
+            assert_eq!(item.status_class(), css_class);
+            assert_eq!(item.created_date(), "2026-12-12");
+        }
+
+        let unknown = idea("unknown", "description", "short");
+        assert_eq!(unknown.status_label(), "Unknown");
+        assert_eq!(unknown.status_class(), "status-unknown");
+        assert_eq!(unknown.created_date(), "short");
+
+        let long = idea("open", &"x".repeat(141), "2026-12-12");
+        assert_eq!(long.excerpt(), format!("{}…", "x".repeat(140)));
+    }
+
+    #[test]
+    fn idea_statuses_round_trip_and_expose_expected_groups() {
+        assert_eq!(IdeaStatus::ALL.len(), 5);
+        assert_eq!(IdeaStatus::ROADMAP.len(), 3);
+
+        for status in IdeaStatus::ALL {
+            assert!(IdeaStatus::parse(status.as_str()) == Some(status));
+        }
+        assert!(IdeaStatus::parse("missing").is_none());
+    }
+
+    #[test]
+    fn subscription_statuses_round_trip() {
+        assert_eq!(SubscriptionStatus::ALL.len(), 8);
+
+        for status in SubscriptionStatus::ALL {
+            assert!(SubscriptionStatus::parse(status.as_str()) == Some(status));
+        }
+        assert!(SubscriptionStatus::parse("missing").is_none());
+    }
+
+    #[test]
+    fn comment_created_date_handles_full_and_short_values() {
+        let comment = Comment {
+            id: 1,
+            idea_id: 2,
+            parent_comment_id: None,
+            user_id: None,
+            author_name: "Rafal".to_string(),
+            body: "Comment".to_string(),
+            created_at: "2026-12-12T10:20:30Z".to_string(),
+        };
+        assert_eq!(comment.created_date(), "2026-12-12");
+
+        let short_comment = Comment {
+            created_at: "short".to_string(),
+            ..comment
+        };
+        assert_eq!(short_comment.created_date(), "short");
+    }
+}

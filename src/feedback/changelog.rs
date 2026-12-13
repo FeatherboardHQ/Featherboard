@@ -1,4 +1,4 @@
-use crate::admin::is_admin;
+use super::admin::is_admin;
 use crate::email::{ChangelogCreatedEmail, EmailNotifier};
 use crate::error::AppError;
 use crate::models::{Changelog, Idea};

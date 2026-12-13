@@ -1,8 +1,8 @@
+use super::ideas::get_idea_title;
 use crate::AppState;
 use crate::auth::get_user_id;
 use crate::email::{ChangelogShippedEmail, EmailNotifier, StatusChangedEmail};
 use crate::error::AppError;
-use crate::ideas::get_idea_title;
 use crate::models::IdeaStatus;
 use crate::org::CurrentOrg;
 use axum::extract::{Path, State};

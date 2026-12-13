@@ -1,3 +1,4 @@
+use super::subscription::upsert_from_stripe;
 use crate::AppState;
 use crate::email::{
     Mailer, PaymentFailedEmail, PaymentSuccessEmail, notify_payment_failed, notify_payment_success,
@@ -5,7 +6,6 @@ use crate::email::{
 use crate::error::AppError;
 use crate::models::SubscriptionStatus;
 use crate::org::CurrentOrg;
-use crate::subscription::upsert_from_stripe;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;

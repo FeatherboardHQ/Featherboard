@@ -1,7 +1,7 @@
+use super::ideas::get_idea_title;
 use crate::AppState;
 use crate::email::{EmailNotifier, NewCommentEmail};
 use crate::error::AppError;
-use crate::ideas::get_idea_title;
 use crate::models::Comment;
 use crate::org::CurrentOrg;
 use crate::validation::{
