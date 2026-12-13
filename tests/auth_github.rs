@@ -36,6 +36,16 @@ async fn github_login_requires_configuration_and_oauth_state() {
         axum::http::StatusCode::SERVICE_UNAVAILABLE
     );
 
+    let request = axum::http::Request::builder()
+        .uri("/default/auth/github/callback?code=1&state=missing")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(
+        response.status(),
+        axum::http::StatusCode::SERVICE_UNAVAILABLE
+    );
+
     sqlx::query("UPDATE organizations SET github_client_id = 'client-id' WHERE id = 1")
         .execute(&db)
         .await
@@ -46,6 +56,16 @@ async fn github_login_requires_configuration_and_oauth_state() {
         .unwrap();
     let response = app.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), axum::http::StatusCode::SEE_OTHER);
+
+    let request = axum::http::Request::builder()
+        .uri("/default/auth/github/callback?code=1&state=missing")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(
+        response.status(),
+        axum::http::StatusCode::SERVICE_UNAVAILABLE
+    );
 
     sqlx::query("UPDATE organizations SET github_client_secret = 'client-secret' WHERE id = 1")
         .execute(&db)

@@ -80,7 +80,7 @@ async fn checkout_rejects_unknown_idempotency_keys_without_network_call() {
     let cookie = admin_cookie(&db).await;
     let session_layer = session_store(&db).await;
     let app = app_router(
-        db,
+        db.clone(),
         session_layer,
         None,
         test_stripe_environment("whsec_test"),
@@ -123,6 +123,21 @@ async fn portal_requires_public_url_and_existing_customer() {
         axum::http::StatusCode::INTERNAL_SERVER_ERROR
     );
 
+    let mut environment = test_stripe_environment("whsec_test");
+    environment.public_url = Some("http://localhost:3000".to_string());
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        environment,
+        GithubClientImpl::arc(),
+    );
+    let response = app
+        .oneshot(request("/default/subscriptions/portal", &cookie, ""))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
+
     sqlx::query(
         "INSERT INTO subscriptions
          (org_id, stripe_customer_id, stripe_subscription_id, status)
@@ -143,6 +158,41 @@ async fn portal_requires_public_url_and_existing_customer() {
     );
     let response = app
         .oneshot(request("/default/subscriptions/portal", &cookie, ""))
+        .await
+        .unwrap();
+    assert_eq!(
+        response.status(),
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR
+    );
+}
+
+#[tokio::test]
+async fn checkout_requires_public_url_after_validating_the_attempt() {
+    let db = test_db().await;
+    let cookie = admin_cookie(&db).await;
+    let idempotency_key = "550e8400-e29b-41d4-a716-446655440000";
+    sqlx::query("INSERT INTO checkouts_attempts (org_id, idempotency_key) VALUES (1, ?)")
+        .bind(idempotency_key)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let mut environment = test_stripe_environment("whsec_test");
+    environment.public_url = None;
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        environment,
+        GithubClientImpl::arc(),
+    );
+
+    let response = app
+        .oneshot(request(
+            "/default/subscriptions/checkout",
+            &cookie,
+            &format!("idempotency_key={idempotency_key}"),
+        ))
         .await
         .unwrap();
     assert_eq!(
