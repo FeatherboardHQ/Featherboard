@@ -82,6 +82,24 @@ async fn comments_validate_threading_and_authenticated_author_names() {
 
     let response = app
         .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/default/ideas/1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = http_body_util::BodyExt::collect(response.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    assert!(body.contains("Existing reply"));
+
+    let response = app
+        .clone()
         .oneshot(comment_request(
             "/default/ideas/1/comments",
             "author_name=&body=",

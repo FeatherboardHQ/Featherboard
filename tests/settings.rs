@@ -218,4 +218,28 @@ async fn admin_can_update_branding_and_github_settings() {
     assert!(body.contains("updated-id"));
     assert!(body.contains("********"));
     assert!(body.contains("/default/auth/github/callback"));
+
+    let mut environment = test_environment();
+    environment.public_url = None;
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        environment,
+        GithubClientImpl::arc(),
+    );
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/default/settings/site")
+                .header("Cookie", format!("id={cookie}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    assert!(!body.contains("/default/auth/github/callback"));
 }

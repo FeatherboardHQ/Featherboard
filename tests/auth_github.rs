@@ -188,6 +188,27 @@ async fn github_callback_handles_provider_failures_and_email_fallback() {
     )
     .await;
     assert_eq!(response.status(), axum::http::StatusCode::UNAUTHORIZED);
+
+    let session = Session::new(None, Arc::new(store.clone()), None);
+    session
+        .insert("github_oauth_state", "expected-state")
+        .await
+        .unwrap();
+    session.save().await.unwrap();
+    let request = axum::http::Request::builder()
+        .uri("/default/auth/github/callback?code=1&state=wrong-state")
+        .header("Cookie", format!("id={}", session.id().unwrap()))
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let app = app_router(
+        db,
+        SessionManagerLayer::new(store).with_secure(false),
+        None,
+        test_environment(),
+        Arc::new(FakeGithubClient),
+    );
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
