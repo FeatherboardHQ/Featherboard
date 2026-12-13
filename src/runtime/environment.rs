@@ -287,4 +287,30 @@ mod tests {
             assert!(environment.allow_org_creation);
         });
     }
+
+    #[test]
+    fn environment_rejects_enabled_integrations_without_public_url() {
+        with_clean_environment(|| {
+            unsafe {
+                env::set_var("SMTP_USER", "sender@example.com");
+                env::set_var("SMTP_PASSWORD", "password");
+                env::set_var("SMTP_ADDRESS", "mail.example.com");
+                env::set_var("SMTP_PORT", "587");
+            }
+            let smtp_result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Environment::load()));
+            assert!(smtp_result.is_err());
+        });
+
+        with_clean_environment(|| {
+            unsafe {
+                env::set_var("STRIPE_SECRET_KEY", "secret");
+                env::set_var("STRIPE_PRICE_ID", "price");
+                env::set_var("STRIPE_WEBHOOK_SECRET", "webhook");
+            }
+            let stripe_result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Environment::load()));
+            assert!(stripe_result.is_err());
+        });
+    }
 }

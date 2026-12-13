@@ -111,4 +111,27 @@ mod tests {
             assert_eq!(status.plan(), expected_plan);
         }
     }
+
+    #[test]
+    fn exposes_user_facing_messages_for_billing_states() {
+        assert_eq!(
+            BillingStatus::Active.message(),
+            "Your subscription is active."
+        );
+        assert_eq!(BillingStatus::Trialing.message(), "Your trial is active.");
+        assert_eq!(
+            BillingStatus::PastDue.message(),
+            "There is a problem with your payment. Please update your billing details."
+        );
+        for status in [
+            BillingStatus::Free,
+            BillingStatus::Incomplete,
+            BillingStatus::Unpaid,
+            BillingStatus::Canceled,
+            BillingStatus::Paused,
+            BillingStatus::NotConfigured,
+        ] {
+            assert_eq!(status.message(), "Your workspace is on the Free plan.");
+        }
+    }
 }
