@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96" role="img" aria-labelledby="title">
+  <title id="title">Featherboard</title>
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+    <path d="M78 43.5A21 21 0 0 0 48.5 14L22 40.5V70h29.75z"/>
+    <path d="m63 29-49 49"/>
+    <path d="M67.5 56.5h-21"/>
+  </g>
+  <text x="104" y="62" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700">Featherboard</text>
+</svg>
