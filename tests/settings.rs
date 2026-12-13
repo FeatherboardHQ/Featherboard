@@ -243,3 +243,42 @@ async fn admin_can_update_branding_and_github_settings() {
     let body = String::from_utf8(body.to_vec()).unwrap();
     assert!(!body.contains("/default/auth/github/callback"));
 }
+
+#[tokio::test]
+async fn non_admin_cannot_update_site_settings() {
+    let db = test_db().await;
+    sqlx::query(
+        "INSERT INTO users (id, org_id, provider, provider_user_id, email, name, is_admin)
+         VALUES (1, 1, 'email', '1', 'user@example.com', 'User', 0)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let cookie = session_cookie(&db, 1).await;
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        test_environment(),
+        GithubClientImpl::arc(),
+    );
+
+    for (uri, body) in [
+        (
+            "/default/settings/site/branding",
+            "accent_color=%23ff00aa&logo_url=https%3A%2F%2Fexample.com%2Flogo.svg",
+        ),
+        (
+            "/default/settings/site/github",
+            "github_client_id=client-id&github_client_secret=client-secret",
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(request(uri, body, &cookie))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+}
