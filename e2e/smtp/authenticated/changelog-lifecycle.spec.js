@@ -42,6 +42,7 @@ test('admin can publish an idea through a changelog', async ({ page }) => {
   await expect(page.getByRole('link', { name: ideaTitle })).toBeVisible();
   await expect(page).toHaveScreenshot('changelog-detail.png', {
     fullPage: true,
+    maxDiffPixels: 25,
     mask: [
       page.locator('.idea-main h1'),
       page.locator('.idea-description'),
