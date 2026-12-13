@@ -186,6 +186,38 @@ async fn login_submission_requires_smtp() {
 }
 
 #[tokio::test]
+async fn login_submission_requires_public_url_for_email_links() {
+    let db = test_db().await;
+    let store = SqliteStore::new(db.clone());
+    store.migrate().await.unwrap();
+    let mut environment = test_environment();
+    environment.public_url = None;
+    let app = app_router(
+        db,
+        SessionManagerLayer::new(store).with_secure(false),
+        Some(Arc::new(TestMailer)),
+        environment,
+        GithubClientImpl::arc(),
+    );
+
+    let response = app
+        .oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/default/login")
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .body(axum::body::Body::from("email=user%40example.com"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response.status(),
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR
+    );
+}
+
+#[tokio::test]
 async fn email_accounts_are_org_scoped() {
     let db = test_db().await;
 

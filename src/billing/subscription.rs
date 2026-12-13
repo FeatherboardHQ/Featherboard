@@ -580,7 +580,13 @@ mod test {
             !has_ongoing_subscription(&db, 9)
                 .await
                 .expect("failed querying")
-        )
+        );
+
+        sqlx::query("INSERT INTO subscriptions (org_id, status) VALUES (9, 'invalid')")
+            .execute(&db)
+            .await
+            .expect("Failed to insert invalid status");
+        assert!(has_ongoing_subscription(&db, 9).await.is_err());
     }
 
     #[tokio::test]
