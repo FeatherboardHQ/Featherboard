@@ -82,10 +82,18 @@ impl FromRequestParts<AppState> for CurrentOrg {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let original_uri = OriginalUri::from_request_parts(parts, state).await?;
-        let slug: String = original_uri.path().split('/').skip(1).take(1).collect();
+        Ok(get_current_org(parts, state).await?)
+    }
+}
 
-        let sql = r#"
+pub async fn get_current_org(
+    parts: &mut Parts,
+    state: &AppState,
+) -> Result<CurrentOrg, CurrentOrgRejection> {
+    let original_uri = OriginalUri::from_request_parts(parts, state).await?;
+    let slug: String = original_uri.path().split('/').skip(1).take(1).collect();
+
+    let sql = r#"
             SELECT
                 id,
                 name,
@@ -98,15 +106,14 @@ impl FromRequestParts<AppState> for CurrentOrg {
             WHERE slug = ?
         "#;
 
-        let current_org: Option<CurrentOrg> = sqlx::query_as::<_, CurrentOrg>(sql)
-            .bind(slug)
-            .fetch_optional(&state.db)
-            .await
-            .map_err(|e| CurrentOrgRejection::Error(e.into()))?;
+    let current_org: Option<CurrentOrg> = sqlx::query_as::<_, CurrentOrg>(sql)
+        .bind(slug)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| CurrentOrgRejection::Error(e.into()))?;
 
-        match current_org {
-            None => Err(CurrentOrgRejection::NotFound),
-            Some(current_org) => Ok(current_org),
-        }
+    match current_org {
+        None => Err(CurrentOrgRejection::NotFound),
+        Some(current_org) => Ok(current_org),
     }
 }
