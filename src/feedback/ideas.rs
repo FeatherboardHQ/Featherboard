@@ -320,7 +320,10 @@ async fn idea_detail(
     let voted = voted_idea_ids(&state, &session).await?.contains(&row.id);
     let vote_count = row.vote_count;
     let comment_count = row.comment_count;
-    let can_edit = row.user_id == current_user.0.as_ref().map(|el| el.id);
+    let can_edit = matches!(
+        (row.user_id, current_user.0.as_ref().map(|user| user.id)),
+        (Some(author_id), Some(current_user_id)) if author_id == current_user_id
+    );
     let item = IdeaListItem {
         idea: row.into_idea(),
         vote_count,
