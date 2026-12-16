@@ -1,6 +1,7 @@
 use super::admin::{self, idea_admin_router};
 use super::comments::{self, CommentWithReplies};
 use crate::AppState;
+use crate::domain::user::CurrentUser;
 use crate::error::AppError;
 use crate::models::{Changelog, Idea, IdeaStatus};
 use crate::org::CurrentOrg;
@@ -38,6 +39,7 @@ struct IdeaRow {
     vote_count: i64,
     comment_count: i64,
     changelog_id: Option<i64>,
+    user_id: Option<i64>,
 }
 
 impl IdeaRow {
@@ -124,7 +126,8 @@ pub async fn list_ideas(
                 i.created_at,
                 i.changelog_id,
                 COUNT(v.id) AS vote_count,
-                (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+                (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+                i.user_id
             FROM ideas i
                 LEFT JOIN votes v ON v.idea_id = i.id
             WHERE i.org_id = ?
@@ -210,7 +213,8 @@ pub async fn roadmap(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
         FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
         WHERE i.org_id = ?
@@ -265,6 +269,7 @@ struct IdeaDetailTemplate {
     all_statuses: [IdeaStatus; 5],
     all_changelogs: Vec<Changelog>,
     all_ideas: Vec<Idea>,
+    can_edit: bool,
 }
 
 #[derive(Deserialize)]
@@ -282,6 +287,7 @@ async fn idea_detail(
     current_org: CurrentOrg,
     session: Session,
     Path(id): Path<IdParam>,
+    current_user: CurrentUser,
     Query(query): Query<IdeaDetailQuery>,
 ) -> Result<Response, AppError> {
     let sql = r#"
@@ -294,7 +300,8 @@ async fn idea_detail(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
         FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
         WHERE i.id = ? AND i.org_id = ?
@@ -313,6 +320,7 @@ async fn idea_detail(
     let voted = voted_idea_ids(&state, &session).await?.contains(&row.id);
     let vote_count = row.vote_count;
     let comment_count = row.comment_count;
+    let can_edit = row.user_id == current_user.0.as_ref().map(|el| el.id);
     let item = IdeaListItem {
         idea: row.into_idea(),
         vote_count,
@@ -347,7 +355,8 @@ async fn idea_detail(
             description,
             status,
             created_at,
-            changelog_id
+            changelog_id,
+            user_id
         FROM ideas
         WHERE org_id = ? AND id != ?
         ORDER BY title ASC;
@@ -374,6 +383,7 @@ async fn idea_detail(
         comment_error,
         all_changelogs,
         all_ideas,
+        can_edit,
     })
     .into_response())
 }
@@ -464,7 +474,8 @@ async fn vote(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
       FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
       WHERE i.id = ? and i.org_id = ?

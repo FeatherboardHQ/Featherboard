@@ -1057,6 +1057,23 @@ button[type="submit"]:hover {
     font-weight: 600;
 }
 
+.detail-action-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.detail-action-link:hover {
+    color: var(--accent);
+}
+
+.detail-action-link svg {
+    width: 1rem;
+    height: 1rem;
+}
+
 .detail-field-form {
     display: flex;
     align-items: center;
