@@ -142,7 +142,9 @@
                 </button>
             </form>
         </div>
+        {% endif %}
 
+        {% if can_edit %}
         <div class="sidebar-card">
             <div class="sidebar-label">Danger Zone</div>
             <button hx-delete="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}" type="submit" class="detail-danger">Delete idea</button>

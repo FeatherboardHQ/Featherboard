@@ -8,7 +8,7 @@ use crate::org::CurrentOrg;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, post};
+use axum::routing::post;
 use axum::{Form, Router};
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -19,7 +19,6 @@ pub fn idea_admin_router() -> Router<AppState> {
     Router::new()
         .route("/{id}/status", post(update_status))
         .route("/{id}/changelog", post(assign_changelog))
-        .route("/{id}", delete(delete_idea))
         .route("/{id}/merge", post(merge_ideas))
 }
 
@@ -196,24 +195,6 @@ async fn assign_changelog(
     Ok(current_org
         .redirect(&format!("/ideas/{}", idea_id))
         .into_response())
-}
-
-async fn delete_idea(
-    State(state): State<AppState>,
-    current_org: CurrentOrg,
-    session: Session,
-    Path(id_path): Path<IdParam>,
-) -> Result<Response, AppError> {
-    if !is_admin(&state.db, &session, current_org.id).await? {
-        return Ok(StatusCode::FORBIDDEN.into_response());
-    }
-    sqlx::query("DELETE FROM ideas WHERE id = ? AND org_id = ?")
-        .bind(id_path.id)
-        .bind(current_org.id)
-        .execute(&state.db)
-        .await?;
-
-    Ok((StatusCode::OK, current_org.hx_redirect("")).into_response())
 }
 
 #[derive(Deserialize)]
