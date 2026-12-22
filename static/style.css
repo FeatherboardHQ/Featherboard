@@ -1212,6 +1212,22 @@ button[type="submit"].detail-danger:hover {
     background: var(--border);
 }
 
+.comment-edit-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-card);
+    background: var(--bg-subtle);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.comment-edit-toggle:hover {
+    background: var(--border);
+}
+
 /* Roadmap */
 .roadmap {
     display: grid;

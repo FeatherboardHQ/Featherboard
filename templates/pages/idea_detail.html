@@ -24,16 +24,16 @@
 
         <div class="comment-thread">
             {% for c in comments %}
-            <article class="comment-card" id="comment-{{ c.comment.id }}">
+            <article class="comment-card" id="comment-{{ c.comment.comment.id }}">
                 <div class="comment-header">
-                    <span class="comment-author">{{ c.comment.author_name }}</span>
-                    <span class="comment-date">{{ c.comment.created_date() }}</span>
+                    <span class="comment-author">{{ c.comment.comment.author_name }}</span>
+                    <span class="comment-date">{{ c.comment.comment.created_date() }}</span>
                 </div>
-                <p class="comment-body">{{ c.comment.body }}</p>
+                <p class="comment-body">{{ c.comment.comment.body }}</p>
                 <details>
                     <summary class="comment-reply-toggle">Reply</summary>
                     <form class="idea-form reply-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments">
-                        <input type="hidden" name="parent_comment_id" value="{{ c.comment.id }}">
+                        <input type="hidden" name="parent_comment_id" value="{{ c.comment.comment.id }}">
                         {% if let Some(author_name) = author_name %}
                             <input type="text" name="author_name" readonly tabindex="-1" value="{{ author_name }}">
                         {% else %}
@@ -44,13 +44,24 @@
                     </form>
                 </details>
 
+                {% if c.comment.can_edit %}
+                <details>
+                    <summary class="comment-edit-toggle">Edit</summary>
+                    <form class="idea-form edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/edit">
+                        <input type="hidden" name="comment_id" value="{{ c.comment.comment.id }}">
+                        <textarea name="body" placeholder="Reply">{{ c.comment.comment.body }}</textarea>
+                        <button type="submit">Update</button>
+                    </form>
+                </details>
+                {% endif %}
+
                 {% for r in c.replies %}
                 <article class="comment-card">
                     <div class="comment-header">
-                        <span class="comment-author">{{ r.author_name }}</span>
-                        <span class="comment-date">{{ r.created_date() }}</span>
+                        <span class="comment-author">{{ r.comment.author_name }}</span>
+                        <span class="comment-date">{{ r.comment.created_date() }}</span>
                     </div>
-                    <p class="comment-body">{{ r.body }}</p>
+                    <p class="comment-body">{{ r.comment.body }}</p>
                 </article>
                 {% endfor %}
             </article>

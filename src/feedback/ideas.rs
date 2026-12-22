@@ -333,8 +333,9 @@ async fn idea_detail(
         comment_count,
         voted,
     };
-    let comments = comments::comments_for_idea(&state, id.id).await?;
-    let is_admin = admin::is_admin(&state.db, &session, current_org.id).await?;
+    let comments =
+        comments::comments_for_idea(&state, id.id, &session, current_org.id, current_user).await?;
+    let is_admin = is_admin(&state.db, &session, current_org.id).await?;
 
     let sql = r#"
         SELECT
