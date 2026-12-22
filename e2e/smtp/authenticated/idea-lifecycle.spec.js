@@ -42,4 +42,11 @@ test('admin can create, vote on, and comment on an idea', async ({ page }) => {
   await expect(
     page.locator('.comment-body').filter({ hasText: 'This has been edited in place.' }),
   ).toBeVisible();
+
+  const editedComment = page.locator('.comment-card').filter({
+    hasText: 'This has been edited in place.',
+  });
+  page.once('dialog', (dialog) => dialog.accept());
+  await editedComment.getByRole('button', { name: 'Delete' }).click();
+  await expect(editedComment).toHaveCount(0);
 });

@@ -22,18 +22,65 @@ use tower_sessions::Session;
 pub fn comments_router() -> Router<AppState> {
     Router::new()
         .route("/{id}/comments", post(create_comment))
-        .route("/{id}/comments/edit", post(edit_comment))
+        .route(
+            "/{id}/comments/{comment_id}",
+            post(edit_comment).delete(delete_comment),
+        )
+}
+
+async fn delete_comment(
+    State(state): State<AppState>,
+    Path(path): Path<CommentPath>,
+    session: Session,
+    current_org: CurrentOrg,
+    current_user: CurrentUser,
+) -> Result<Response, AppError> {
+    let Some(current_user) = current_user.0 else {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    };
+
+    let comment_user_id: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(
+        r#"
+      SELECT c.user_id
+      FROM comments c
+      JOIN ideas i ON i.id = c.idea_id
+      WHERE c.id = ? AND c.idea_id = ? AND i.org_id = ?
+      "#,
+    )
+    .bind(path.comment_id)
+    .bind(path.id)
+    .bind(current_org.id)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+
+    let admin = is_admin(&state.db, &session, current_org.id).await?;
+
+    if !admin && comment_user_id != Some(current_user.id) {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    let result = sqlx::query("DELETE FROM comments WHERE id = ? AND idea_id = ?")
+        .bind(path.comment_id)
+        .bind(path.id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
+    Ok(StatusCode::OK.into_response())
 }
 
 #[derive(Deserialize)]
 pub struct EditCommentForm {
-    comment_id: i64,
     body: String,
 }
 
 async fn edit_comment(
     State(state): State<AppState>,
-    Path(id_param): Path<IdParam>,
+    Path(path): Path<CommentPath>,
     session: Session,
     current_org: CurrentOrg,
     current_user: CurrentUser,
@@ -44,7 +91,7 @@ async fn edit_comment(
     "#;
 
     let exists: bool = sqlx::query_scalar(sql)
-        .bind(id_param.id)
+        .bind(path.id)
         .bind(current_org.id)
         .fetch_one(&state.db)
         .await?;
@@ -65,8 +112,8 @@ async fn edit_comment(
       WHERE c.id = ? AND c.idea_id = ? AND i.org_id = ?
       "#,
     )
-    .bind(form.comment_id)
-    .bind(id_param.id)
+    .bind(path.comment_id)
+    .bind(path.id)
     .bind(current_org.id)
     .fetch_optional(&state.db)
     .await?
@@ -93,8 +140,8 @@ async fn edit_comment(
 
     let result = sqlx::query(sql)
         .bind(body)
-        .bind(form.comment_id)
-        .bind(id_param.id)
+        .bind(path.comment_id)
+        .bind(path.id)
         .execute(&state.db)
         .await?;
 
@@ -103,7 +150,7 @@ async fn edit_comment(
     }
 
     Ok(current_org
-        .redirect(&format!("/ideas/{}", id_param.id))
+        .redirect(&format!("/ideas/{}", path.id))
         .into_response())
 }
 
@@ -197,6 +244,12 @@ pub struct CreateCommentForm {
 #[derive(Deserialize)]
 struct IdParam {
     id: i64,
+}
+
+#[derive(Deserialize)]
+struct CommentPath {
+    id: i64,
+    comment_id: i64,
 }
 
 async fn create_comment(
