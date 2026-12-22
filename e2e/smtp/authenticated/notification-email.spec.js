@@ -42,7 +42,9 @@ test('admin receives an absolute-link email for a member comment', async ({
     await memberPage.getByLabel('Comment').fill(commentBody);
     await memberPage.getByRole('button', { name: 'Comment' }).click();
 
-    await expect(memberPage.getByText(commentBody)).toBeVisible();
+    await expect(
+      memberPage.locator('.comment-body').filter({ hasText: commentBody }),
+    ).toBeVisible();
 
     await waitForEmail(
       expect,

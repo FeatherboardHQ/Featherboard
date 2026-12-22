@@ -25,5 +25,21 @@ test('admin can create, vote on, and comment on an idea', async ({ page }) => {
 
   await page.getByLabel('Comment').fill('This would be very useful.');
   await page.getByRole('button', { name: 'Comment' }).click();
-  await expect(page.getByText('This would be very useful.')).toBeVisible();
+  await expect(
+    page.locator('.comment-body').filter({ hasText: 'This would be very useful.' }),
+  ).toBeVisible();
+
+  const comment = page.locator('.comment-card').filter({
+    hasText: 'This would be very useful.',
+  });
+  await comment.getByRole('button', { name: 'Edit' }).click();
+  await expect(comment.locator('.comment-body')).toBeHidden();
+  await expect(comment.getByRole('textbox', { name: 'Edit comment' })).toBeVisible();
+  await comment
+    .getByRole('textbox', { name: 'Edit comment' })
+    .fill('This has been edited in place.');
+  await comment.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    page.locator('.comment-body').filter({ hasText: 'This has been edited in place.' }),
+  ).toBeVisible();
 });

@@ -21,10 +21,10 @@ test('anonymous visitors can validate comments and post replies', async ({ page 
   const comment = page.locator('.comment-card').filter({
     hasText: 'This is the original comment.',
   });
-  await comment.locator('summary').click();
+  await comment.getByRole('button', { name: 'Reply', exact: true }).click();
   await comment.locator('input[name="author_name"]').fill('Reply author');
   await comment.getByPlaceholder('Reply').fill('This is a reply.');
-  await comment.getByRole('button', { name: 'Reply' }).click();
+  await comment.getByRole('button', { name: 'Post reply' }).click();
 
   await expect(page.getByText('This is a reply.')).toBeVisible();
   await expect(page).toHaveScreenshot('idea-detail.png', {

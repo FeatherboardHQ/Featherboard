@@ -26,41 +26,67 @@
             {% for c in comments %}
             <article class="comment-card" id="comment-{{ c.comment.comment.id }}">
                 <div class="comment-header">
-                    <span class="comment-author">{{ c.comment.comment.author_name }}</span>
-                    <span class="comment-date">{{ c.comment.comment.created_date() }}</span>
-                </div>
-                <p class="comment-body">{{ c.comment.comment.body }}</p>
-                <details>
-                    <summary class="comment-reply-toggle">Reply</summary>
-                    <form class="idea-form reply-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments">
-                        <input type="hidden" name="parent_comment_id" value="{{ c.comment.comment.id }}">
-                        {% if let Some(author_name) = author_name %}
-                            <input type="text" name="author_name" readonly tabindex="-1" value="{{ author_name }}">
-                        {% else %}
-                            <input type="text" name="author_name" placeholder="Your name">
+                    <div class="comment-meta">
+                        <span class="comment-author">{{ c.comment.comment.author_name }}</span>
+                        <span class="comment-date">{{ c.comment.comment.created_date() }}</span>
+                    </div>
+                    <div class="comment-actions">
+                        <button class="comment-action comment-reply-button" type="button" aria-expanded="false">Reply</button>
+                        {% if c.comment.can_edit %}
+                        <button class="comment-action comment-edit-button" type="button" aria-expanded="false">Edit</button>
                         {% endif %}
-                        <textarea name="body" placeholder="Reply"></textarea>
-                        <button type="submit">Reply</button>
-                    </form>
-                </details>
+                    </div>
+                </div>
 
                 {% if c.comment.can_edit %}
-                <details>
-                    <summary class="comment-edit-toggle">Edit</summary>
-                    <form class="idea-form edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/edit">
-                        <input type="hidden" name="comment_id" value="{{ c.comment.comment.id }}">
-                        <textarea name="body" placeholder="Reply">{{ c.comment.comment.body }}</textarea>
-                        <button type="submit">Update</button>
-                    </form>
-                </details>
+                <form class="idea-form comment-edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/edit">
+                    <input type="hidden" name="comment_id" value="{{ c.comment.comment.id }}">
+                    <textarea name="body" aria-label="Edit comment">{{ c.comment.comment.body }}</textarea>
+                    <div class="comment-form-actions">
+                        <button type="submit">Save changes</button>
+                        <button class="comment-cancel-button" type="button">Cancel</button>
+                    </div>
+                </form>
                 {% endif %}
 
-                {% for r in c.replies %}
-                <article class="comment-card">
-                    <div class="comment-header">
-                        <span class="comment-author">{{ r.comment.author_name }}</span>
-                        <span class="comment-date">{{ r.comment.created_date() }}</span>
+                <p class="comment-body">{{ c.comment.comment.body }}</p>
+                <form class="idea-form comment-reply-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments">
+                    <input type="hidden" name="parent_comment_id" value="{{ c.comment.comment.id }}">
+                    {% if let Some(author_name) = author_name %}
+                        <input type="text" name="author_name" readonly tabindex="-1" value="{{ author_name }}">
+                    {% else %}
+                        <input type="text" name="author_name" placeholder="Your name">
+                    {% endif %}
+                    <textarea name="body" placeholder="Reply"></textarea>
+                    <div class="comment-form-actions">
+                        <button type="submit">Post reply</button>
+                        <button class="comment-cancel-button" type="button">Cancel</button>
                     </div>
+                </form>
+
+                {% for r in c.replies %}
+                <article class="comment-card" id="comment-{{ r.comment.id }}">
+                    <div class="comment-header">
+                        <div class="comment-meta">
+                            <span class="comment-author">{{ r.comment.author_name }}</span>
+                            <span class="comment-date">{{ r.comment.created_date() }}</span>
+                        </div>
+                        {% if r.can_edit %}
+                        <div class="comment-actions">
+                            <button class="comment-action comment-edit-button" type="button" aria-expanded="false">Edit</button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if r.can_edit %}
+                    <form class="idea-form comment-edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/edit">
+                        <input type="hidden" name="comment_id" value="{{ r.comment.id }}">
+                        <textarea name="body" aria-label="Edit comment">{{ r.comment.body }}</textarea>
+                        <div class="comment-form-actions">
+                            <button type="submit">Save changes</button>
+                            <button class="comment-cancel-button" type="button">Cancel</button>
+                        </div>
+                    </form>
+                    {% endif %}
                     <p class="comment-body">{{ r.comment.body }}</p>
                 </article>
                 {% endfor %}

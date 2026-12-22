@@ -1176,9 +1176,17 @@ button[type="submit"].detail-danger:hover {
 
 .comment-header {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.3rem;
+}
+
+.comment-meta {
+    display: flex;
     align-items: baseline;
     gap: 0.5rem;
-    margin-bottom: 0.3rem;
+    min-width: 0;
 }
 
 .comment-author {
@@ -1196,36 +1204,95 @@ button[type="submit"].detail-danger:hover {
     font-size: 0.9rem;
 }
 
-.comment-reply-toggle {
+.comment-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    flex-shrink: 0;
+}
+
+.comment-action {
     display: inline-flex;
     align-items: center;
-    padding: 0.25rem 0.65rem;
-    border-radius: var(--radius-card);
-    background: var(--bg-subtle);
-    color: var(--text);
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--accent);
     font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
 }
 
-.comment-reply-toggle:hover {
-    background: var(--border);
+.comment-action:hover {
+    background: transparent;
+    text-decoration: underline;
 }
 
-.comment-edit-toggle {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.65rem;
-    border-radius: var(--radius-card);
+.comment-reply-form {
+    display: none;
+    gap: 0.65rem;
+    margin: 0.85rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+}
+
+.comment-card.is-replying .comment-reply-form {
+    display: grid;
+}
+
+.comment-edit-form {
+    display: none;
+    margin: 0.85rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+}
+
+.comment-card.is-editing .comment-body {
+    display: none;
+}
+
+.comment-card.is-editing .comment-edit-form {
+    display: block;
+}
+
+.comment-edit-form textarea {
+    min-height: 5rem;
+    background: #fff;
+}
+
+.comment-form-actions {
+    display: flex;
+    gap: 0.6rem;
+}
+
+.comment-form-actions button {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.82rem;
+}
+
+.comment-form-actions .comment-cancel-button {
+    border-radius: 999px;
+    border: 1px solid var(--border);
     background: var(--bg-subtle);
     color: var(--text);
-    font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
 }
 
-.comment-edit-toggle:hover {
-    background: var(--border);
+.comment-form-actions .comment-cancel-button:hover {
+    border-color: var(--text);
+    background: var(--surface);
+}
+
+@media (max-width: 540px) {
+    .comment-header {
+        align-items: flex-start;
+    }
+
+    .comment-actions {
+        gap: 0.6rem;
+    }
 }
 
 /* Roadmap */
