@@ -74,7 +74,12 @@ async fn idea_author_can_edit_and_delete_their_own_idea() {
 
     let response = app
         .clone()
-        .oneshot(request("/default/ideas/10/edit", "GET", Some(&cookie), None))
+        .oneshot(request(
+            "/default/ideas/10/edit",
+            "GET",
+            Some(&cookie),
+            None,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -127,7 +132,12 @@ async fn admin_can_edit_and_delete_another_users_idea() {
 
     let response = app
         .clone()
-        .oneshot(request("/default/ideas/10/edit", "GET", Some(&cookie), None))
+        .oneshot(request(
+            "/default/ideas/10/edit",
+            "GET",
+            Some(&cookie),
+            None,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -168,7 +178,12 @@ async fn non_owner_cannot_edit_or_delete_another_users_idea() {
 
     let response = app
         .clone()
-        .oneshot(request("/default/ideas/10/edit", "GET", Some(&cookie), None))
+        .oneshot(request(
+            "/default/ideas/10/edit",
+            "GET",
+            Some(&cookie),
+            None,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
