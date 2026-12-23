@@ -1,7 +1,9 @@
 use super::admin::{self, idea_admin_router};
 use super::comments::{self, CommentWithReplies};
 use crate::AppState;
+use crate::domain::user::CurrentUser;
 use crate::error::AppError;
+use crate::feedback::is_admin;
 use crate::models::{Changelog, Idea, IdeaStatus};
 use crate::org::CurrentOrg;
 use crate::templates::{HtmlTemplate, Layout};
@@ -21,8 +23,9 @@ pub fn ideas_router() -> Router<AppState> {
     Router::new()
         .route("/", post(create_idea))
         .route("/new", get(new_idea_form))
-        .route("/{id}", get(idea_detail))
+        .route("/{id}", get(idea_detail).delete(delete_idea))
         .route("/{id}/vote", post(vote))
+        .route("/{id}/edit", get(edit_idea_form).post(update_idea))
         .merge(comments::comments_router())
         .merge(idea_admin_router())
 }
@@ -38,6 +41,7 @@ struct IdeaRow {
     vote_count: i64,
     comment_count: i64,
     changelog_id: Option<i64>,
+    user_id: Option<i64>,
 }
 
 impl IdeaRow {
@@ -124,7 +128,8 @@ pub async fn list_ideas(
                 i.created_at,
                 i.changelog_id,
                 COUNT(v.id) AS vote_count,
-                (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+                (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+                i.user_id
             FROM ideas i
                 LEFT JOIN votes v ON v.idea_id = i.id
             WHERE i.org_id = ?
@@ -210,7 +215,8 @@ pub async fn roadmap(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
         FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
         WHERE i.org_id = ?
@@ -265,6 +271,7 @@ struct IdeaDetailTemplate {
     all_statuses: [IdeaStatus; 5],
     all_changelogs: Vec<Changelog>,
     all_ideas: Vec<Idea>,
+    can_edit: bool,
 }
 
 #[derive(Deserialize)]
@@ -282,6 +289,7 @@ async fn idea_detail(
     current_org: CurrentOrg,
     session: Session,
     Path(id): Path<IdParam>,
+    current_user: CurrentUser,
     Query(query): Query<IdeaDetailQuery>,
 ) -> Result<Response, AppError> {
     let sql = r#"
@@ -294,7 +302,8 @@ async fn idea_detail(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
         FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
         WHERE i.id = ? AND i.org_id = ?
@@ -313,14 +322,20 @@ async fn idea_detail(
     let voted = voted_idea_ids(&state, &session).await?.contains(&row.id);
     let vote_count = row.vote_count;
     let comment_count = row.comment_count;
+    let is_author = matches!(
+        (row.user_id, current_user.0.as_ref().map(|user| user.id)),
+        (Some(author_id), Some(current_user_id)) if author_id == current_user_id
+    );
+
     let item = IdeaListItem {
         idea: row.into_idea(),
         vote_count,
         comment_count,
         voted,
     };
-    let comments = comments::comments_for_idea(&state, id.id).await?;
-    let is_admin = admin::is_admin(&state.db, &session, current_org.id).await?;
+    let comments =
+        comments::comments_for_idea(&state, id.id, &session, current_org.id, current_user).await?;
+    let is_admin = is_admin(&state.db, &session, current_org.id).await?;
 
     let sql = r#"
         SELECT
@@ -347,7 +362,8 @@ async fn idea_detail(
             description,
             status,
             created_at,
-            changelog_id
+            changelog_id,
+            user_id
         FROM ideas
         WHERE org_id = ? AND id != ?
         ORDER BY title ASC;
@@ -374,6 +390,7 @@ async fn idea_detail(
         comment_error,
         all_changelogs,
         all_ideas,
+        can_edit: is_admin || is_author,
     })
     .into_response())
 }
@@ -464,7 +481,8 @@ async fn vote(
             i.created_at,
             i.changelog_id,
             COUNT(v.id) AS vote_count,
-            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count
+            (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
+            i.user_id
       FROM ideas i
             LEFT JOIN votes v ON v.idea_id = i.id
       WHERE i.id = ? and i.org_id = ?
@@ -500,11 +518,56 @@ async fn vote(
 #[derive(Template)]
 #[template(path = "pages/idea_form.html")]
 struct IdeaFormTemplate {
+    id: Option<i64>,
     layout: Layout,
     title: String,
     description: String,
     title_error: Option<String>,
     description_error: Option<String>,
+}
+
+async fn edit_idea_form(
+    State(state): State<AppState>,
+    session: Session,
+    current_org: CurrentOrg,
+    Path(id): Path<IdParam>,
+    current_user: CurrentUser,
+) -> Result<Response, AppError> {
+    let Some(current_user) = current_user.0 else {
+        return Ok((StatusCode::NOT_FOUND, "idea not found").into_response());
+    };
+
+    let sql = r#"
+        SELECT title, description, user_id
+        FROM ideas
+        WHERE id = ? AND org_id = ?
+    "#;
+
+    let Some((title, description, user_id)) =
+        sqlx::query_as::<_, (String, String, Option<i64>)>(&sql)
+            .bind(id.id)
+            .bind(current_org.id)
+            .fetch_optional(&state.db)
+            .await?
+    else {
+        return Ok((StatusCode::NOT_FOUND, "idea not found").into_response());
+    };
+
+    let is_admin = admin::is_admin(&state.db, &session, current_org.id).await?;
+
+    if !is_admin && Some(current_user.id) != user_id {
+        return Ok((StatusCode::FORBIDDEN, "not allowed to edit").into_response());
+    }
+
+    Ok(HtmlTemplate(IdeaFormTemplate {
+        id: Some(id.id),
+        layout: Layout::load(&state.db, &current_org, &session).await?,
+        title,
+        description,
+        title_error: None,
+        description_error: None,
+    })
+    .into_response())
 }
 
 async fn new_idea_form(
@@ -513,6 +576,7 @@ async fn new_idea_form(
     current_org: CurrentOrg,
 ) -> Result<Response, AppError> {
     Ok(HtmlTemplate(IdeaFormTemplate {
+        id: None,
         layout: Layout::load(&state.db, &current_org, &session).await?,
         title: String::new(),
         description: String::new(),
@@ -522,17 +586,137 @@ async fn new_idea_form(
     .into_response())
 }
 
+async fn delete_idea(
+    State(state): State<AppState>,
+    current_org: CurrentOrg,
+    session: Session,
+    current_user: CurrentUser,
+    Path(id_path): Path<IdParam>,
+) -> Result<Response, AppError> {
+    let Some(current_user) = current_user.0 else {
+        return Ok((StatusCode::NOT_FOUND, "idea not found").into_response());
+    };
+
+    let is_author = is_idea_author(&state, current_org.id, id_path.id, current_user.id).await?;
+    let is_admin = is_admin(&state.db, &session, current_org.id).await?;
+
+    if !is_admin && !is_author {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    sqlx::query("DELETE FROM ideas WHERE id = ? AND org_id = ?")
+        .bind(id_path.id)
+        .bind(current_org.id)
+        .execute(&state.db)
+        .await?;
+
+    Ok((StatusCode::OK, current_org.hx_redirect("")).into_response())
+}
+
+async fn is_idea_author(
+    state: &AppState,
+    org_id: i64,
+    idea_id: i64,
+    user_id: i64,
+) -> Result<bool, AppError> {
+    let sql = r#"
+        SELECT user_id
+        FROM ideas
+        WHERE id = ? AND org_id = ?
+    "#;
+
+    let idea_user_id: Option<i64> = sqlx::query_scalar(&sql)
+        .bind(idea_id)
+        .bind(org_id)
+        .fetch_optional(&state.db)
+        .await?
+        .flatten();
+
+    let is_author = Some(user_id) == idea_user_id;
+    Ok(is_author)
+}
+
 #[derive(Deserialize)]
-pub struct CreateIdeaForm {
+pub struct IdeaForm {
     title: String,
     description: String,
+}
+
+async fn update_idea(
+    State(state): State<AppState>,
+    current_org: CurrentOrg,
+    session: Session,
+    current_user: CurrentUser,
+    Path(id_path): Path<IdParam>,
+    Form(form): Form<IdeaForm>,
+) -> Result<Response, AppError> {
+    let Some(current_user) = current_user.0 else {
+        return Ok((StatusCode::NOT_FOUND, "idea not found").into_response());
+    };
+
+    let is_author = is_idea_author(&state, current_org.id, id_path.id, current_user.id).await?;
+    let is_admin = is_admin(&state.db, &session, current_org.id).await?;
+
+    if !is_admin && !is_author {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    let title = form.title.trim().to_string();
+    let description = form.description.trim().to_string();
+
+    let title_error = validation::validate_len(&title, "Title", TITLE_MIN, TITLE_MAX).err();
+    let description_error = validation::validate_len(
+        &description,
+        "Description",
+        DESCRIPTION_MIN,
+        DESCRIPTION_MAX,
+    )
+    .err();
+
+    if title_error.is_some() || description_error.is_some() {
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            HtmlTemplate(IdeaFormTemplate {
+                id: Some(id_path.id),
+                layout: Layout::load(&state.db, &current_org, &session).await?,
+                title,
+                description,
+                title_error,
+                description_error,
+            }),
+        )
+            .into_response());
+    }
+
+    let sql = r#"
+        UPDATE ideas
+        SET title = ?,
+            description = ?
+        WHERE id = ? AND org_id = ?
+    "#;
+
+    let result = sqlx::query(sql)
+        .bind(&title)
+        .bind(&description)
+        .bind(id_path.id)
+        .bind(current_org.id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Ok((StatusCode::NOT_FOUND, "idea not found").into_response());
+    }
+
+    Ok(current_org
+        .redirect(&format!("/ideas/{}", id_path.id))
+        .into_response())
 }
 
 async fn create_idea(
     State(state): State<AppState>,
     current_org: CurrentOrg,
     session: Session,
-    Form(form): Form<CreateIdeaForm>,
+    Form(form): Form<IdeaForm>,
 ) -> Result<Response, AppError> {
     let title = form.title.trim().to_string();
     let description = form.description.trim().to_string();
@@ -550,6 +734,7 @@ async fn create_idea(
         return Ok((
             StatusCode::UNPROCESSABLE_ENTITY,
             HtmlTemplate(IdeaFormTemplate {
+                id: None,
                 layout: Layout::load(&state.db, &current_org, &session).await?,
                 title,
                 description,

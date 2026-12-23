@@ -1,7 +1,9 @@
 use super::ideas::get_idea_title;
 use crate::AppState;
+use crate::domain::user::CurrentUser;
 use crate::email::{EmailNotifier, NewCommentEmail};
 use crate::error::AppError;
+use crate::feedback::is_admin;
 use crate::models::Comment;
 use crate::org::CurrentOrg;
 use crate::validation::{
@@ -18,12 +20,147 @@ use std::collections::HashMap;
 use tower_sessions::Session;
 
 pub fn comments_router() -> Router<AppState> {
-    Router::new().route("/{id}/comments", post(create_comment))
+    Router::new()
+        .route("/{id}/comments", post(create_comment))
+        .route(
+            "/{id}/comments/{comment_id}",
+            post(edit_comment).delete(delete_comment),
+        )
 }
 
-pub struct CommentWithReplies {
+async fn delete_comment(
+    State(state): State<AppState>,
+    Path(path): Path<CommentPath>,
+    session: Session,
+    current_org: CurrentOrg,
+    current_user: CurrentUser,
+) -> Result<Response, AppError> {
+    let Some(current_user) = current_user.0 else {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    };
+
+    let comment_user_id: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(
+        r#"
+      SELECT c.user_id
+      FROM comments c
+      JOIN ideas i ON i.id = c.idea_id
+      WHERE c.id = ? AND c.idea_id = ? AND i.org_id = ?
+      "#,
+    )
+    .bind(path.comment_id)
+    .bind(path.id)
+    .bind(current_org.id)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+
+    let admin = is_admin(&state.db, &session, current_org.id).await?;
+
+    if !admin && comment_user_id != Some(current_user.id) {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    let result = sqlx::query("DELETE FROM comments WHERE id = ? AND idea_id = ?")
+        .bind(path.comment_id)
+        .bind(path.id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
+    Ok(StatusCode::OK.into_response())
+}
+
+#[derive(Deserialize)]
+pub struct EditCommentForm {
+    body: String,
+}
+
+async fn edit_comment(
+    State(state): State<AppState>,
+    Path(path): Path<CommentPath>,
+    session: Session,
+    current_org: CurrentOrg,
+    current_user: CurrentUser,
+    Form(form): Form<EditCommentForm>,
+) -> Result<Response, AppError> {
+    let sql = r#"
+        SELECT EXISTS (SELECT id FROM ideas WHERE id = ? AND org_id = ?)
+    "#;
+
+    let exists: bool = sqlx::query_scalar(sql)
+        .bind(path.id)
+        .bind(current_org.id)
+        .fetch_one(&state.db)
+        .await?;
+
+    if !exists {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    let Some(current_user) = current_user.0 else {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    };
+
+    let comment_user_id: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(
+        r#"
+      SELECT c.user_id
+      FROM comments c
+      JOIN ideas i ON i.id = c.idea_id
+      WHERE c.id = ? AND c.idea_id = ? AND i.org_id = ?
+      "#,
+    )
+    .bind(path.comment_id)
+    .bind(path.id)
+    .bind(current_org.id)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+
+    let admin = is_admin(&state.db, &session, current_org.id).await?;
+
+    if !admin && comment_user_id != Some(current_user.id) {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+
+    let body = form.body.trim().to_string();
+    if let Err(message) =
+        validation::validate_len(&body, "Comment", COMMENT_BODY_MIN, COMMENT_BODY_MAX)
+    {
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, message).into_response());
+    }
+
+    let sql = r#"
+        UPDATE comments
+        SET body = ?
+        WHERE id = ? AND idea_id = ?
+    "#;
+
+    let result = sqlx::query(sql)
+        .bind(body)
+        .bind(path.comment_id)
+        .bind(path.id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Ok(StatusCode::BAD_REQUEST.into_response());
+    }
+
+    Ok(current_org
+        .redirect(&format!("/ideas/{}", path.id))
+        .into_response())
+}
+
+pub struct CommentView {
     pub comment: Comment,
-    pub replies: Vec<Comment>,
+    pub can_edit: bool,
+}
+pub struct CommentWithReplies {
+    pub comment: CommentView,
+    pub replies: Vec<CommentView>,
 }
 
 /// Two-level threading only: replies to a reply are folded onto the
@@ -32,6 +169,9 @@ pub struct CommentWithReplies {
 pub async fn comments_for_idea(
     state: &AppState,
     idea_id: i64,
+    session: &Session,
+    org_id: i64,
+    current_user: CurrentUser,
 ) -> Result<Vec<CommentWithReplies>, AppError> {
     let sql = r#"
         SELECT
@@ -63,11 +203,34 @@ pub async fn comments_for_idea(
         }
     }
 
+    let current_user_id = current_user.0.as_ref().map(|user| user.id);
+    let is_admin = is_admin(&state.db, session, org_id).await?;
+
     Ok(top_level
         .into_iter()
         .map(|comment| {
+            let can_edit = is_admin
+                || matches!(
+                (comment.user_id, current_user_id),
+                (Some(author_id), Some(current_user_id))
+              if author_id == current_user_id);
             let replies = replies_by_parent.remove(&comment.id).unwrap_or_default();
-            CommentWithReplies { comment, replies }
+            CommentWithReplies {
+                comment: CommentView { comment, can_edit },
+                replies: replies
+                    .into_iter()
+                    .map(|reply| {
+                        let can_edit = is_admin
+                            || matches!((reply.user_id, current_user_id),
+                                        (Some(author_id), Some(current_user_id))
+                                        if author_id == current_user_id);
+                        CommentView {
+                            comment: reply,
+                            can_edit,
+                        }
+                    })
+                    .collect(),
+            }
         })
         .collect())
 }
@@ -81,6 +244,12 @@ pub struct CreateCommentForm {
 #[derive(Deserialize)]
 struct IdParam {
     id: i64,
+}
+
+#[derive(Deserialize)]
+struct CommentPath {
+    id: i64,
+    comment_id: i64,
 }
 
 async fn create_comment(

@@ -24,33 +24,70 @@
 
         <div class="comment-thread">
             {% for c in comments %}
-            <article class="comment-card" id="comment-{{ c.comment.id }}">
+            <article class="comment-card" id="comment-{{ c.comment.comment.id }}">
                 <div class="comment-header">
-                    <span class="comment-author">{{ c.comment.author_name }}</span>
-                    <span class="comment-date">{{ c.comment.created_date() }}</span>
-                </div>
-                <p class="comment-body">{{ c.comment.body }}</p>
-                <details>
-                    <summary class="comment-reply-toggle">Reply</summary>
-                    <form class="idea-form reply-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments">
-                        <input type="hidden" name="parent_comment_id" value="{{ c.comment.id }}">
-                        {% if let Some(author_name) = author_name %}
-                            <input type="text" name="author_name" readonly tabindex="-1" value="{{ author_name }}">
-                        {% else %}
-                            <input type="text" name="author_name" placeholder="Your name">
+                    <div class="comment-meta">
+                        <span class="comment-author">{{ c.comment.comment.author_name }}</span>
+                        <span class="comment-date">{{ c.comment.comment.created_date() }}</span>
+                    </div>
+                    <div class="comment-actions">
+                        <button class="comment-action comment-reply-button" type="button" aria-expanded="false">Reply</button>
+                        {% if c.comment.can_edit %}
+                        <button class="comment-action comment-edit-button" type="button" aria-expanded="false">Edit</button>
+                        <button class="comment-action comment-delete-button" type="button" hx-delete="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/{{ c.comment.comment.id }}" hx-target="#comment-{{ c.comment.comment.id }}" hx-swap="delete" hx-confirm="Delete this comment and its replies?">Delete</button>
                         {% endif %}
-                        <textarea name="body" placeholder="Reply"></textarea>
-                        <button type="submit">Reply</button>
-                    </form>
-                </details>
+                    </div>
+                </div>
+
+                {% if c.comment.can_edit %}
+                <form class="idea-form comment-edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/{{ c.comment.comment.id }}">
+                    <textarea name="body" aria-label="Edit comment">{{ c.comment.comment.body }}</textarea>
+                    <div class="comment-form-actions">
+                        <button type="submit">Save changes</button>
+                        <button class="comment-cancel-button" type="button">Cancel</button>
+                    </div>
+                </form>
+                {% endif %}
+
+                <p class="comment-body">{{ c.comment.comment.body }}</p>
+                <form class="idea-form comment-reply-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments">
+                    <input type="hidden" name="parent_comment_id" value="{{ c.comment.comment.id }}">
+                    {% if let Some(author_name) = author_name %}
+                        <input type="text" name="author_name" readonly tabindex="-1" value="{{ author_name }}">
+                    {% else %}
+                        <input type="text" name="author_name" placeholder="Your name">
+                    {% endif %}
+                    <textarea name="body" placeholder="Reply"></textarea>
+                    <div class="comment-form-actions">
+                        <button type="submit">Post reply</button>
+                        <button class="comment-cancel-button" type="button">Cancel</button>
+                    </div>
+                </form>
 
                 {% for r in c.replies %}
-                <article class="comment-card">
+                <article class="comment-card" id="comment-{{ r.comment.id }}">
                     <div class="comment-header">
-                        <span class="comment-author">{{ r.author_name }}</span>
-                        <span class="comment-date">{{ r.created_date() }}</span>
+                        <div class="comment-meta">
+                            <span class="comment-author">{{ r.comment.author_name }}</span>
+                            <span class="comment-date">{{ r.comment.created_date() }}</span>
+                        </div>
+                        {% if r.can_edit %}
+                        <div class="comment-actions">
+                            <button class="comment-action comment-edit-button" type="button" aria-expanded="false">Edit</button>
+                            <button class="comment-action comment-delete-button" type="button" hx-delete="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/{{ r.comment.id }}" hx-target="#comment-{{ r.comment.id }}" hx-swap="delete" hx-confirm="Delete this comment?">Delete</button>
+                        </div>
+                        {% endif %}
                     </div>
-                    <p class="comment-body">{{ r.body }}</p>
+                    {% if r.can_edit %}
+                    <form class="idea-form comment-edit-form" method="post" action="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/comments/{{ r.comment.id }}">
+                        <textarea name="body" aria-label="Edit comment">{{ r.comment.body }}</textarea>
+                        <div class="comment-form-actions">
+                            <button type="submit">Save changes</button>
+                            <button class="comment-cancel-button" type="button">Cancel</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                    <p class="comment-body">{{ r.comment.body }}</p>
                 </article>
                 {% endfor %}
             </article>
@@ -80,6 +117,19 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"></path><line x1="16" y1="8" x2="2" y2="22"></line><line x1="17.5" y1="15" x2="9" y2="15"></line></svg>
             Add feedback
         </a>
+
+        {% if can_edit %}
+        <div class="sidebar-card">
+            <div class="sidebar-label">Actions</div>
+            <a class="detail-field detail-action-link" href="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}/edit">
+                <span class="detail-field-label">Edit idea</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+            </a>
+        </div>
+        {% endif %}
 
         <div class="sidebar-card">
             <div class="sidebar-label">Details</div>
@@ -129,7 +179,9 @@
                 </button>
             </form>
         </div>
+        {% endif %}
 
+        {% if can_edit %}
         <div class="sidebar-card">
             <div class="sidebar-label">Danger Zone</div>
             <button hx-delete="/{{ layout.org_slug }}/ideas/{{ item.idea.id }}" type="submit" class="detail-danger">Delete idea</button>

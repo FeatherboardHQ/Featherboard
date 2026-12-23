@@ -3,18 +3,23 @@
 {% block title %}Submit an idea{% endblock %}
 
 {% block content %}
-<h1>Submit an idea</h1>
-<form class="idea-form" method="post" action="/{{ layout.org_slug}}/ideas">
-    <div>
-        <label for="title">Title</label>
-        <input type="text" id="title" name="title" value="{{ title }}">
-        {% if let Some(e) = title_error %}<p class="error">{{ e }}</p>{% endif %}
-    </div>
-    <div>
-        <label for="description">Description</label>
-        <textarea id="description" name="description" rows="6">{{ description }}</textarea>
-        {% if let Some(e) = description_error %}<p class="error">{{ e }}</p>{% endif %}
-    </div>
-    <button type="submit">Submit</button>
-</form>
-{% endblock %}
+{% if let Some(id) = id %}
+    <h1>Edit an idea</h1>
+    <form class="idea-form" method="post" action="/{{ layout.org_slug}}/ideas/{{ id }}/edit">
+{% else %}
+    <h1>Submit an idea</h1>
+    <form class="idea-form" method="post" action="/{{ layout.org_slug}}/ideas">
+{% endif %}
+        <div>
+            <label for="title">Title</label>
+            <input type="text" id="title" name="title" value="{{ title }}">
+            {% if let Some(e) = title_error %}<p class="error">{{ e }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="6">{{ description }}</textarea>
+            {% if let Some(e) = description_error %}<p class="error">{{ e }}</p>{% endif %}
+        </div>
+        <button type="submit">Submit</button>
+    </form>
+    {% endblock %}

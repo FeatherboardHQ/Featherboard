@@ -46,6 +46,14 @@ fn comment_request(uri: &str, body: &str, cookie: Option<&str>) -> Request<Body>
     builder.body(Body::from(body.to_string())).unwrap()
 }
 
+fn delete_comment_request(uri: &str, cookie: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder().method("DELETE").uri(uri);
+    if let Some(cookie) = cookie {
+        builder = builder.header("Cookie", format!("id={cookie}"));
+    }
+    builder.body(Body::empty()).unwrap()
+}
+
 #[tokio::test]
 async fn comments_validate_threading_and_authenticated_author_names() {
     let db = test_db().await;
@@ -160,6 +168,7 @@ async fn comments_validate_threading_and_authenticated_author_names() {
     assert_eq!(flattened_parent, None);
 
     let response = app
+        .clone()
         .oneshot(comment_request(
             "/default/ideas/1/comments",
             "author_name=Guest&body=Invalid+parent&parent_comment_id=999",
@@ -174,6 +183,208 @@ async fn comments_validate_threading_and_authenticated_author_names() {
             .await
             .unwrap();
     assert_eq!(invalid_parent, None);
+
+    let comment_id: i64 =
+        sqlx::query_scalar("SELECT id FROM comments WHERE body = 'A valid comment'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+
+    let response = app
+        .clone()
+        .oneshot(comment_request(
+            &format!("/default/ideas/1/comments/{comment_id}"),
+            "body=Flattened+reply+edited",
+            Some(&cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let body: String = sqlx::query_scalar("SELECT body FROM comments WHERE id = ?")
+        .bind(comment_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(body, "Flattened reply edited");
+}
+
+#[tokio::test]
+async fn comment_edit_permissions_allow_authors_and_admins_only() {
+    let db = test_db().await;
+    sqlx::query(
+        "INSERT INTO users (id, org_id, provider, provider_user_id, email, name, is_admin)
+         VALUES (1, 1, 'email', 'admin@example.com', 'admin@example.com', 'Admin', 1),
+                (2, 1, 'email', 'author@example.com', 'author@example.com', 'Author', 0),
+                (3, 1, 'email', 'other@example.com', 'other@example.com', 'Other', 0)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ideas (id, org_id, title, description)
+         VALUES (1, 1, 'Idea', 'Description')",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO comments (id, idea_id, user_id, author_name, body)
+         VALUES (10, 1, 2, 'Author', 'Original comment')",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let author_cookie = session_cookie(&db, 2).await;
+    let admin_cookie = session_cookie(&db, 1).await;
+    let other_cookie = session_cookie(&db, 3).await;
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        test_environment(),
+        GithubClientImpl::arc(),
+    );
+
+    let response = app
+        .clone()
+        .oneshot(comment_request(
+            "/default/ideas/1/comments/10",
+            "body=Author+edited",
+            Some(&author_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = app
+        .clone()
+        .oneshot(comment_request(
+            "/default/ideas/1/comments/10",
+            "body=Admin+edited",
+            Some(&admin_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = app
+        .clone()
+        .oneshot(comment_request(
+            "/default/ideas/1/comments/10",
+            "body=Other+edited",
+            Some(&other_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let response = app
+        .oneshot(comment_request(
+            "/default/ideas/1/comments/10",
+            "body=Anonymous+edited",
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let body: String = sqlx::query_scalar("SELECT body FROM comments WHERE id = 10")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(body, "Admin edited");
+}
+
+#[tokio::test]
+async fn comment_delete_permissions_allow_authors_and_admins_only() {
+    let db = test_db().await;
+    sqlx::query(
+        "INSERT INTO users (id, org_id, provider, provider_user_id, email, name, is_admin)
+         VALUES (1, 1, 'email', 'admin@example.com', 'admin@example.com', 'Admin', 1),
+                (2, 1, 'email', 'author@example.com', 'author@example.com', 'Author', 0),
+                (3, 1, 'email', 'other@example.com', 'other@example.com', 'Other', 0)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ideas (id, org_id, title, description)
+         VALUES (1, 1, 'Idea', 'Description')",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO comments (id, idea_id, parent_comment_id, user_id, author_name, body)
+         VALUES (10, 1, NULL, 2, 'Author', 'Author comment'),
+                (11, 1, 10, 3, 'Other', 'Reply comment'),
+                (12, 1, NULL, 2, 'Author', 'Other comment')",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let author_cookie = session_cookie(&db, 2).await;
+    let admin_cookie = session_cookie(&db, 1).await;
+    let other_cookie = session_cookie(&db, 3).await;
+    let app = app_router(
+        db.clone(),
+        session_store(&db).await,
+        None,
+        test_environment(),
+        GithubClientImpl::arc(),
+    );
+
+    let response = app
+        .clone()
+        .oneshot(delete_comment_request(
+            "/default/ideas/1/comments/10",
+            Some(&author_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM comments")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 1);
+
+    let response = app
+        .clone()
+        .oneshot(delete_comment_request(
+            "/default/ideas/1/comments/12",
+            Some(&other_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let response = app
+        .clone()
+        .oneshot(delete_comment_request(
+            "/default/ideas/1/comments/12",
+            Some(&admin_cookie),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response = app
+        .oneshot(delete_comment_request("/default/ideas/1/comments/12", None))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM comments")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 0);
 }
 
 #[tokio::test]
