@@ -92,7 +92,12 @@ pub async fn notify_payment_success(
             .header(ContentType::TEXT_HTML)
             .body(template.render()?)?;
 
-        _ = email_client.send(&message);
+        if let Err(err) = email_client.send(&message) {
+            tracing::error!(
+                "error sending payment-success email to {email}; error: {:?}",
+                err
+            );
+        }
     }
 
     Ok(())
@@ -133,7 +138,12 @@ pub async fn notify_payment_failed(
             .header(ContentType::TEXT_HTML)
             .body(template.render()?)?;
 
-        _ = email_client.send(&message);
+        if let Err(err) = email_client.send(&message) {
+            tracing::error!(
+                "error sending payment-failed email to {email}; error: {:?}",
+                err
+            );
+        }
     }
 
     Ok(())

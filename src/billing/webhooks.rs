@@ -75,18 +75,26 @@ async fn stripe_webhook(
         .get("stripe-signature")
         .and_then(|value| value.to_str().ok())
     else {
+        tracing::warn!("rejected stripe webhook: missing Stripe-Signature header");
         return Ok((StatusCode::BAD_REQUEST, "missing Stripe-Signature header").into_response());
     };
 
     let Some(stripe) = &state.environment.stripe else {
+        tracing::error!("rejected stripe webhook: stripe is not configured on this server");
         return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     };
 
     if !verify_stripe_signature(&body, signature, &stripe.webhook_secret) {
+        tracing::warn!(
+            signature_header = signature,
+            body_len = body.len(),
+            "rejected stripe webhook: signature verification failed"
+        );
         return Ok((StatusCode::BAD_REQUEST, "invalid signature").into_response());
     }
 
     let Ok(event_type) = serde_json::from_slice::<StripeEvent>(&body).map(|e| e.event_type) else {
+        tracing::warn!("rejected stripe webhook: could not parse event type from payload");
         return Ok((StatusCode::BAD_REQUEST, "invalid JSON").into_response());
     };
 
@@ -115,23 +123,40 @@ async fn handle_invoice_paid(
     email_client: Option<Arc<dyn Mailer + Send + Sync>>,
 ) -> Result<Response, AppError> {
     let Ok(event) = serde_json::from_slice::<StripeInvoiceEvent>(body) else {
+        tracing::warn!("rejected invoice.paid webhook: could not parse payload");
         return Ok((StatusCode::BAD_REQUEST, "invalid subscription event").into_response());
     };
 
     let stripe_subscription_id = event.data.object.subscription;
     let Some(org_id) = find_org_id_by_subscription_id(db, &stripe_subscription_id).await? else {
+        tracing::warn!(
+            subscription_id = %stripe_subscription_id,
+            "rejected invoice.paid webhook: no organization found for subscription"
+        );
         return Ok((StatusCode::NOT_FOUND, "subscription not found").into_response());
     };
 
     let Some(current_org) = CurrentOrg::from_id(db, org_id).await? else {
+        tracing::warn!(
+            org_id,
+            "rejected invoice.paid webhook: organization not found"
+        );
         return Ok((StatusCode::NOT_FOUND, "organization not found").into_response());
     };
 
     let Some(email_client) = email_client else {
+        tracing::warn!(
+            org_id,
+            "skipped invoice.paid email: no email client configured"
+        );
         return Ok(StatusCode::OK.into_response());
     };
 
     let Some(public_url) = &state.environment.public_url else {
+        tracing::error!(
+            org_id,
+            "cannot build invoice.paid email: public_url is not configured"
+        );
         return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     };
 
@@ -170,24 +195,41 @@ async fn handle_invoice_payment_failed(
     email_client: Option<Arc<dyn Mailer + Send + Sync>>,
 ) -> Result<Response, AppError> {
     let Ok(event) = serde_json::from_slice::<StripeInvoiceEvent>(body) else {
+        tracing::warn!("rejected invoice.payment_failed webhook: could not parse payload");
         return Ok((StatusCode::BAD_REQUEST, "invalid subscription event").into_response());
     };
 
     let stripe_subscription_id = event.data.object.subscription;
 
     let Some(org_id) = find_org_id_by_subscription_id(db, &stripe_subscription_id).await? else {
+        tracing::warn!(
+            subscription_id = %stripe_subscription_id,
+            "rejected invoice.payment_failed webhook: no organization found for subscription"
+        );
         return Ok((StatusCode::NOT_FOUND, "subscription not found").into_response());
     };
 
     let Some(current_org) = CurrentOrg::from_id(db, org_id).await? else {
+        tracing::warn!(
+            org_id,
+            "rejected invoice.payment_failed webhook: organization not found"
+        );
         return Ok((StatusCode::NOT_FOUND, "organization not found").into_response());
     };
 
     let Some(email_client) = email_client else {
+        tracing::warn!(
+            org_id,
+            "skipped invoice.payment_failed email: no email client configured"
+        );
         return Ok(StatusCode::OK.into_response());
     };
 
     let Some(public_url) = &state.environment.public_url else {
+        tracing::error!(
+            org_id,
+            "cannot build invoice.payment_failed email: public_url is not configured"
+        );
         return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     };
 
@@ -223,10 +265,14 @@ async fn find_org_id_by_subscription_id(
 
 async fn handle_session_event(body: &Bytes, db: &SqlitePool) -> Result<Response, AppError> {
     let Ok(event) = serde_json::from_slice::<StripeSessionEvent>(body) else {
+        tracing::warn!("rejected checkout.session.expired webhook: could not parse payload");
         return Ok((StatusCode::BAD_REQUEST, "invalid subscription event").into_response());
     };
 
     let Some(idempotency_key) = event.data.object.metadata.get("idempotency_key") else {
+        tracing::warn!(
+            "rejected checkout.session.expired webhook: missing idempotency_key metadata"
+        );
         return Ok((StatusCode::BAD_REQUEST, "missing organization metadata").into_response());
     };
 
@@ -252,27 +298,56 @@ async fn handle_subscription_event(
     db: &SqlitePool,
 ) -> Result<Response, AppError> {
     let Ok(event) = serde_json::from_slice::<StripeSubscriptionEvent>(body) else {
+        tracing::warn!(
+            event = event_type,
+            "rejected stripe webhook: could not parse payload"
+        );
         return Ok((StatusCode::BAD_REQUEST, "invalid subscription event").into_response());
     };
 
     let Some(status) = SubscriptionStatus::parse(&event.data.object.status) else {
+        tracing::warn!(
+            event = event_type,
+            status = %event.data.object.status,
+            "rejected stripe webhook: unknown subscription status"
+        );
         return Ok((StatusCode::BAD_REQUEST, "unknown subscription status").into_response());
     };
 
     let Some(org_id) = event.data.object.metadata.get("featherboard_org_id") else {
+        tracing::warn!(
+            event = event_type,
+            subscription_id = %event.data.object.id,
+            "rejected stripe webhook: missing featherboard_org_id metadata"
+        );
         return Ok((StatusCode::BAD_REQUEST, "missing organization metadata").into_response());
     };
 
     let Ok(org_id) = org_id.parse::<i64>() else {
+        tracing::warn!(
+            event = event_type,
+            org_id,
+            "rejected stripe webhook: invalid organization id format"
+        );
         return Ok((StatusCode::BAD_REQUEST, "invalid organization id format").into_response());
     };
 
     let Some(current_org) = CurrentOrg::from_id(db, org_id).await? else {
+        tracing::warn!(
+            event = event_type,
+            org_id,
+            "rejected stripe webhook: organization not found"
+        );
         return Ok((StatusCode::NOT_FOUND, "organization not found").into_response());
     };
 
     let idempotency_key = if matches!(event_type, "customer.subscription.created") {
         let Some(idempotency_key) = event.data.object.metadata.get("idempotency_key") else {
+            tracing::warn!(
+                event = event_type,
+                org_id,
+                "rejected stripe webhook: missing idempotency_key metadata"
+            );
             return Ok((StatusCode::BAD_REQUEST, "missing organization metadata").into_response());
         };
         Some(idempotency_key)
